@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <artifactId>forge</artifactId>
+        <groupId>forge</groupId>
+        <version>${revision}</version>
+    </parent>
+    <artifactId>forge-web</artifactId>
+    <packaging>jar</packaging>
+    <name>Forge Web</name>
+    <description>Headless Forge server for the mobile-first web client (WebSocket + JSON). Uses the upstream engine unmodified.</description>
+    <dependencies>
+        <dependency><groupId>forge</groupId><artifactId>forge-gui</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>forge</groupId><artifactId>forge-ai</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>org.java-websocket</groupId><artifactId>Java-WebSocket</artifactId><version>1.5.7</version></dependency>
+        <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>2.17.2</version></dependency>
+        <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-simple</artifactId><version>2.0.16</version></dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <artifactId>maven-assembly-plugin</artifactId>
+                <configuration>
+                    <descriptorRefs><descriptorRef>jar-with-dependencies</descriptorRef></descriptorRefs>
+                    <archive><manifest><mainClass>forge.web.WebServer</mainClass></manifest></archive>
+                    <finalName>forge-web</finalName>
+                    <appendAssemblyId>false</appendAssemblyId>
+                </configuration>
+                <executions><execution><id>make-assembly</id><phase>package</phase><goals><goal>single</goal></goals></execution></executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

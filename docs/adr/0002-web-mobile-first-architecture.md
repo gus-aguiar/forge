@@ -20,7 +20,7 @@ O APK fica para depois, como um wrapper (TWA/Capacitor) do mesmo PWA. O motor te
 
 ## Desenho
 ```
-[PWA TS (Svelte+Vite), mobile first]  ⇄ WSS JSON ⇄  [forge-web (módulo novo, Java 17)]
+[PWA TS (React+TypeScript+Vite), mobile first]  ⇄ WSS JSON ⇄  [forge-web (módulo novo, Java 17)]
                                                      ├─ WebGuiGame extends AbstractGuiGame  (contrato IGuiGame do upstream)
                                                      ├─ DTOs JSON de GameView/CardView/PlayerView (somente leitura)
                                                      ├─ Salas: /r/<código> e nome do jogador (sem conta), 1x1 humano/humano ou humano/IA
