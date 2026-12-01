@@ -214,3 +214,22 @@ img { -webkit-user-drag: none; user-select: none; }
 .feed-line { margin: 0; padding: 6px 12px; border-radius: 10px; background: #1c1131f0; border: 1px solid var(--line); font-size: 13px; color: var(--ink); box-shadow: 0 6px 18px #0008; }
 .feed-line.attack { border-color: #f0a6d6; } .feed-line.life { border-color: #ff8a80; color: #ffd8d0; } .feed-line.cast { border-color: #8b5cf6; }
 .game { position: relative; }
+
+/* ---------- wide desktop (>=1024px with a mouse) ---------- */
+@media (min-width: 1024px) and (hover: hover) {
+  .game { max-width: none; margin: 0; padding-right: 340px; border: 0; }
+  .top, .opp-hand, .midline, .bf, .pbar, .hand, .action { max-width: 980px; width: calc(100% - 24px); margin-left: auto; margin-right: auto; }
+  .top { padding-top: 10px; }
+  .face.sm { width: 92px; }
+  .land .face.sm { width: 70px; }
+  .row.creatures { min-height: 140px; }
+  .hand { height: 200px; }
+  .hslot { width: 128px; margin-inline: calc(-1 * max(0px, (var(--n) * 128px - 900px) / (2 * var(--n)))); }
+  .hover-preview { position: fixed; right: 0; top: 0; bottom: 0; width: 340px; padding: 20px; display: flex; flex-direction: column; gap: 12px; background: #0e0819e6; border-left: 1px solid var(--line); overflow-y: auto; }
+  .hover-preview .face.lg { width: 100%; }
+  .sheet-wrap { align-items: center; }
+  .sheet { border-radius: 18px; max-width: 460px; }
+  .stack-spot { left: calc(50% - 170px); }
+  .feed { left: calc(50% - 170px); }
+  .toast { left: calc(50% - 170px); }
+}
