@@ -197,3 +197,14 @@ img { -webkit-user-drag: none; user-select: none; }
 .stack-spot { position: fixed; left: 50%; top: 46%; margin-left: -44px; z-index: 12; width: 88px; border-radius: 10px; filter: drop-shadow(0 12px 24px #000c); }
 .stack-spot .face.sm { width: 88px; }
 .spot-ring { position: absolute; inset: -8px; border-radius: 14px; border: 2px solid #b48cff; pointer-events: none; }
+
+/* deck picker */
+.decks { border: 0; padding: 0; margin: 0; min-width: 0; }
+.decks legend { font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
+.deck-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+.deck-chip { flex: 0 0 auto; width: 148px; text-align: left; padding: 10px 12px; border-radius: 12px; background: var(--felt-2); border: 1px solid var(--line); display: grid; gap: 2px; min-height: 64px; }
+.deck-chip b { font-size: 14px; }
+.deck-chip small { font-size: 12px; color: var(--ink-2); line-height: 1.25; }
+.deck-chip.on { outline: 2px solid var(--gold); background: #33205a; }
+.deck-chip::before { content: ""; width: 14px; height: 14px; border-radius: 50%; display: block; margin-bottom: 2px; }
+.deck-chip.c-R::before { background: #f08a6b } .deck-chip.c-G::before { background: #7fcb8d } .deck-chip.c-U::before { background: #7fb6e8 } .deck-chip.c-W::before { background: #f3edd6 } .deck-chip.c-B::before { background: #a99fb0 }

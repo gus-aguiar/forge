@@ -1,12 +1,13 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
-import type { Session } from './types';
+import type { DeckInfo, Session } from './types';
 import { Game } from './Game';
 import { MotionConfig } from 'motion/react';
 
 const KEY = 'forge.session';
 const NAME = 'forge.name';
+const DECK = 'forge.deck';
 const store = {
   get<T>(k: string): T | null { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : null; } catch { return null; } },
   set(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
@@ -30,11 +31,15 @@ function Home({ onSession }: { onSession: (s: Session) => void }) {
   const [name, setName] = useState(store.get<string>(NAME) ?? '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [decks, setDecks] = useState<DeckInfo[]>([]);
+  const [deck, setDeck] = useState(store.get<string>(DECK) ?? 'red');
+  useEffect(() => { fetch('/api/decks').then((r) => r.json()).then(setDecks).catch(() => {}); }, []);
+  const pick = (id: string) => { setDeck(id); store.set(DECK, id); };
   const go = async (fn: () => Promise<any>, mode?: 'ai' | 'friend') => {
     if (!name.trim()) { setErr('Coloque seu nome'); return; }
     store.set(NAME, name.trim());
     setBusy(true); setErr('');
-    try { const r = await fn(); onSession({ code: r.code, token: r.token, seat: r.seat, mode: r.mode ?? mode, name: name.trim() }); }
+    try { const r = await fn(); onSession({ code: r.code, token: r.token, seat: r.seat, mode: r.mode ?? mode, name: name.trim(), deck }); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (
@@ -45,16 +50,28 @@ function Home({ onSession }: { onSession: (s: Session) => void }) {
         <span>Seu nome</span>
         <input autoFocus value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Gus" enterKeyHint="go" />
       </label>
+      {decks.length > 0 && (
+        <fieldset className="decks">
+          <legend>Seu deck</legend>
+          <div className="deck-row" role="radiogroup">
+            {decks.map((d) => (
+              <button key={d.id} role="radio" aria-checked={deck === d.id} className={`deck-chip c-${d.color} ${deck === d.id ? 'on' : ''}`} onClick={() => pick(d.id)}>
+                <b>{d.name}</b><small>{d.pitch}</small>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {joinCode ? (
-        <button className="btn primary big" disabled={busy} onClick={() => go(() => post(`/api/rooms/${joinCode}/join`, { name }))}>Entrar na partida</button>
+        <button className="btn primary big" disabled={busy} onClick={() => go(() => post(`/api/rooms/${joinCode}/join`, { name, deck }))}>Entrar na partida</button>
       ) : (
         <>
-          <button className="btn primary big" disabled={busy} onClick={() => go(() => post('/api/rooms', { name, mode: 'ai' }), 'ai')}>Jogar contra a IA</button>
-          <button className="btn big" disabled={busy} onClick={() => go(() => post('/api/rooms', { name, mode: 'friend' }), 'friend')}>Chamar um amigo (link)</button>
+          <button className="btn primary big" disabled={busy} onClick={() => go(() => post('/api/rooms', { name, mode: 'ai', deck }), 'ai')}>Jogar contra a IA</button>
+          <button className="btn big" disabled={busy} onClick={() => go(() => post('/api/rooms', { name, mode: 'friend', deck }), 'friend')}>Chamar um amigo (link)</button>
         </>
       )}
       {err && <p className="err" role="alert">{err}</p>}
-      <p className="fine">Decks fixos desta versão: Fúria Vermelha × Força Verde. Motor de regras: Forge (open source).</p>
+      <p className="fine">A IA joga com outro deck sorteado. Motor de regras: Forge (open source).</p>
     </main>
   );
 }
@@ -65,7 +82,14 @@ function App() {
   // A /r/<code> link for a different room overrides a stale session.
   useEffect(() => { const c = roomFromPath(); if (c && session && session.code !== c) { store.del(KEY); setSession(null); } }, []); // eslint-disable-line
   if (!session) return <Home onSession={(s) => { store.set(KEY, s); setSession(s); history.replaceState(null, '', `/r/${s.code}`); }} />;
-  return <Game session={session} onLeave={() => { store.del(KEY); setSession(null); history.replaceState(null, '', '/'); }} />;
+  return <Game session={session} onLeave={() => { store.del(KEY); setSession(null); history.replaceState(null, '', '/'); }}
+    onRematch={async () => {
+      try {
+        const r = await post('/api/rooms', { name: session.name, mode: session.mode, deck: session.deck ?? store.get<string>(DECK) ?? 'red' });
+        const s: Session = { code: r.code, token: r.token, seat: r.seat, mode: r.mode, name: session.name, deck: session.deck };
+        store.set(KEY, s); setSession(s); history.replaceState(null, '', `/r/${s.code}`);
+      } catch { store.del(KEY); setSession(null); history.replaceState(null, '', '/'); }
+    }} />;
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><MotionConfig reducedMotion="user"><App /></MotionConfig></StrictMode>);

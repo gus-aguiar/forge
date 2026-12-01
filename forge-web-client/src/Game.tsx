@@ -171,7 +171,7 @@ function WaitingRoom({ session, lobby, onLeave }: { session: Session; lobby: Lob
 }
 
 /* ------------------------------------------------------------------ game */
-export function Game({ session, onLeave }: { session: Session; onLeave: () => void }) {
+export function Game({ session, onLeave, onRematch }: { session: Session; onLeave: () => void; onRematch: () => void }) {
   const { state, prompt, lobby, conn, toast, fatal, send, answer } = useForgeSocket(session);
   const [inspect, setInspect] = useState<Card | null>(null);
   const [stackOpen, setStackOpen] = useState(false);
@@ -289,7 +289,8 @@ export function Game({ session, onLeave }: { session: Session; onLeave: () => vo
         <div className="sheet-wrap">
           <div className="sheet over">
             <h2>{state.winner === me.name ? 'Vitória!' : state.winner ? `${state.winner} venceu` : 'Fim de jogo'}</h2>
-            <button className="btn primary big" onClick={onLeave}>Nova partida</button>
+            <button className="btn primary big" onClick={onRematch}>{session.mode === 'ai' ? 'Revanche' : 'Nova sala com link'}</button>
+            <button className="btn big" onClick={onLeave}>Voltar ao início</button>
           </div>
         </div>
       )}

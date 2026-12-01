@@ -2,7 +2,6 @@ package forge.web;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import forge.LobbyPlayer;
-import forge.deck.Deck;
 import forge.game.GameRules;
 import forge.game.GameType;
 import forge.game.player.RegisteredPlayer;
@@ -43,6 +42,7 @@ public final class WebServer {
 
     static final class Seat {
         final String name, token;
+        String deck = "red";
         final WebGuiGame gui;
         volatile WebSocket ws;
         Seat(String name) {
@@ -70,16 +70,15 @@ public final class WebServer {
             started = true;
             List<RegisteredPlayer> players = new ArrayList<>();
             Map<RegisteredPlayer, IGuiGame> guis = new HashMap<>();
-            Deck[] decks = {Decks.red(), Decks.green()};
             for (int i = 0; i < seats.size(); i++) {
                 Seat s = seats.get(i);
-                RegisteredPlayer rp = new RegisteredPlayer(decks[i]);
+                RegisteredPlayer rp = new RegisteredPlayer(Decks.byId(s.deck));
                 rp.setPlayer(new LobbyPlayerHuman(s.name));
                 players.add(rp);
                 guis.put(rp, s.gui);
             }
             if (mode.equals("ai")) {
-                RegisteredPlayer ai = new RegisteredPlayer(decks[1]);
+                RegisteredPlayer ai = new RegisteredPlayer(Decks.byId(Decks.randomOther(seats.get(0).deck)));
                 LobbyPlayer aiPlayer = GamePlayerUtil.createAiPlayer("Forge AI", 0);
                 ai.setPlayer(aiPlayer);
                 players.add(ai);
@@ -150,6 +149,11 @@ public final class WebServer {
         HttpServer http = HttpServer.create(new InetSocketAddress(port), 64);
         http.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(8));
         http.createContext("/api/health", ex -> json(ex, 200, Map.of("ok", true, "rooms", ROOMS.size())));
+        http.createContext("/api/decks", ex -> {
+            List<Map<String, String>> out = new ArrayList<>();
+            Decks.INFO.forEach((id, v) -> out.add(Map.of("id", id, "name", v[0], "color", v[1], "pitch", v[2])));
+            json(ex, 200, out);
+        });
         http.createContext("/api/rooms", ex -> {
             try {
                 if (!"POST".equals(ex.getRequestMethod())) { json(ex, 405, Map.of("error", "POST only")); return; }
@@ -160,6 +164,7 @@ public final class WebServer {
                     String mode = "friend".equals(b.get("mode")) ? "friend" : "ai";
                     Room r = new Room(newCode(), mode);
                     Seat s = new Seat(cleanName(b.get("name")));
+                    s.deck = Decks.validId(b.get("deck"));
                     r.seats.add(s);
                     ROOMS.put(r.code, r);
                     json(ex, 200, Map.of("code", r.code, "seat", 0, "token", s.token, "mode", mode));
@@ -169,6 +174,7 @@ public final class WebServer {
                     synchronized (r) {
                         if (r.started || r.mode.equals("ai") || r.seats.size() >= 2) { json(ex, 409, Map.of("error", "Sala cheia")); return; }
                         Seat s = new Seat(cleanName(b.get("name")));
+                        s.deck = Decks.validId(b.get("deck"));
                         r.seats.add(s);
                         json(ex, 200, Map.of("code", r.code, "seat", r.seats.size() - 1, "token", s.token, "mode", r.mode));
                     }

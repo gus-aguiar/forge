@@ -16,4 +16,5 @@ export type State = {
 };
 export type Prompt = { t: 'prompt'; pid: number; kind: 'choose' | 'confirm'; message: string; options: string[]; cards?: (number | null)[]; min: number; max: number };
 export type Lobby = { t: 'lobby'; code: string; mode: 'ai' | 'friend'; players: string[]; started: boolean };
-export type Session = { code: string; token: string; seat: number; mode: 'ai' | 'friend'; name: string };
+export type Session = { code: string; token: string; seat: number; mode: 'ai' | 'friend'; name: string; deck?: string };
+export type DeckInfo = { id: string; name: string; color: string; pitch: string };
