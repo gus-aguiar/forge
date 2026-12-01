@@ -99,14 +99,14 @@ public final class WebServer {
         void broadcastLobby() { for (Seat s : seats) s.send(lobby()); }
     }
 
-    private static String newCode() {
+    static String newCode() {
         String alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
         String c;
         do { StringBuilder sb = new StringBuilder(); for (int i = 0; i < 5; i++) sb.append(alphabet.charAt(RNG.nextInt(alphabet.length()))); c = sb.toString(); } while (ROOMS.containsKey(c));
         return c;
     }
 
-    private static String cleanName(Object o) {
+    static String cleanName(Object o) {
         String n = o == null ? "" : o.toString().replaceAll("[\\p{Cntrl}<>]", "").trim();
         if (n.isEmpty()) n = "Player";
         return n.length() > 20 ? n.substring(0, 20) : n;
