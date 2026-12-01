@@ -1,0 +1,58 @@
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import type { State } from './types';
+
+type Line = { id: number; text: string; tone: 'cast' | 'land' | 'attack' | 'life' };
+
+/**
+ * Explains what the opponent just did, in plain Portuguese, by diffing consecutive snapshots:
+ * new stack items, lands/permanents entering their battlefield, new attackers, life changes.
+ */
+export function useOpponentFeed(state: State | null) {
+  const prev = useRef<State | null>(null);
+  const seq = useRef(0);
+  const announced = useRef(new Set<number>());
+  const [lines, setLines] = useState<Line[]>([]);
+  useEffect(() => {
+    if (!state || state.me == null) return;
+    const p = prev.current;
+    prev.current = state;
+    if (!p) return;
+    const opp = state.players.find((x) => x.id !== state.me);
+    const oppPrev = p.players.find((x) => x.id !== state.me);
+    const me = state.players.find((x) => x.id === state.me);
+    const mePrev = p.players.find((x) => x.id === state.me);
+    if (!opp || !oppPrev || !me || !mePrev) return;
+    const add: Line[] = [];
+    const push = (text: string, tone: Line['tone']) => add.push({ id: ++seq.current, text, tone });
+    const prevStack = new Set(p.stack.map((s) => s.id));
+    const oppCards = new Set([...oppPrev.hand, ...oppPrev.battlefield].map((c) => c.id));
+    for (const s of state.stack) {
+      if (prevStack.has(s.id) || !s.source) continue;
+      const mine = mePrev.hand.some((c) => c.id === s.source!.id) || me.battlefield.some((c) => c.id === s.source!.id);
+      if (!mine && (oppCards.has(s.source.id) || oppPrev.handCount > opp.handCount)) { announced.current.add(s.source.id); push(`${opp.name} conjurou ${s.source.name ?? 'uma mágica'}`, 'cast'); }
+    }
+    const before = new Set(oppPrev.battlefield.map((c) => c.id));
+    for (const c of opp.battlefield) if (!before.has(c.id) && c.name && !announced.current.has(c.id)) push(c.land ? `${opp.name} jogou ${c.name}` : `${c.name} entrou no campo de ${opp.name}`, c.land ? 'land' : 'cast');
+    const attackers = opp.battlefield.filter((c) => c.attacking && !oppPrev.battlefield.find((o) => o.id === c.id)?.attacking);
+    if (attackers.length) push(`${opp.name} atacou com ${attackers.map((c) => c.name).join(', ')}`, 'attack');
+    if (me.life < mePrev.life) push(`Você perdeu ${mePrev.life - me.life} de vida`, 'life');
+    if (add.length) setLines((l) => [...l, ...add].slice(-3));
+  }, [state]);
+  useEffect(() => { if (!lines.length) return; const t = setTimeout(() => setLines((l) => l.slice(1)), 4200); return () => clearTimeout(t); }, [lines]);
+  return lines;
+}
+
+export function Feed({ lines }: { lines: Line[] }) {
+  return (
+    <div className="feed" aria-live="polite">
+      <AnimatePresence initial={false}>
+        {lines.map((l) => (
+          <motion.p key={l.id} className={`feed-line ${l.tone}`} layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 36 }}>
+            {l.text}
+          </motion.p>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+}
