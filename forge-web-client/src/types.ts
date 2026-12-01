@@ -13,6 +13,7 @@ export type State = {
   gameOver: boolean; winner?: string; players: Player[]; stack: StackItem[];
   prompt: { text: string; ok: string | null; cancel: string | null }; toast?: string;
   selection?: { cards: Card[]; min: number; max: number };
+  autopilot?: { on: boolean; my: string[]; opp: string[] };
 };
 export type Prompt = { t: 'prompt'; pid: number; kind: 'choose' | 'confirm'; message: string; options: string[]; cards?: (number | null)[]; min: number; max: number };
 export type Lobby = { t: 'lobby'; code: string; mode: 'ai' | 'friend'; players: string[]; started: boolean };

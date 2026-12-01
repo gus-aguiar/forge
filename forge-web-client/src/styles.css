@@ -234,3 +234,13 @@ img { -webkit-user-drag: none; user-select: none; }
   .toast { left: calc(50% - 170px); }
 }
 .brand .lang { margin-left: auto; min-width: 48px; min-height: 44px; font-weight: 700; }
+
+/* autopilot */
+.ap-chip { font: inherit; font-size: 11px; font-weight: 700; min-width: 44px; min-height: 28px; border-radius: 14px; border: 1px solid rgba(120,220,160,.6); background: rgba(60,160,100,.25); color: inherit; padding: 0 8px; }
+.ap-chip.off { opacity: .55; border-color: rgba(255,255,255,.3); background: transparent; }
+.pass-turn { min-width: 48px; }
+.ap-row { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.ap-row input, table.stops input { width: 22px; height: 22px; }
+table.stops { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.stops td, table.stops th { padding: 4px 6px; text-align: center; }
+table.stops td:first-child { text-align: left; }

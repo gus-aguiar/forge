@@ -48,6 +48,11 @@ public final class WebGuiGame extends AbstractGuiGame {
     private Map<String, Object> openPrompt;
     private CompletableFuture<List<Integer>> openAnswer;
 
+    final Autopilot autopilot = new Autopilot();
+    private volatile ScheduledFuture<?> pendingAuto;
+    /** Priority windows passed by the autopilot (exposed for tests and the client counter). */
+    final java.util.concurrent.atomic.AtomicInteger autoPassed = new java.util.concurrent.atomic.AtomicInteger();
+
     public WebGuiGame(Channel channel) { this.channel = channel; }
 
     public void attach(Channel ch) { this.channel = ch; snapshotNow(); synchronized (promptLock) { if (openPrompt != null) ch.send(openPrompt); } }
@@ -69,6 +74,14 @@ public final class WebGuiGame extends AbstractGuiGame {
                 if (gv != null && ctl != null) for (PlayerView p : gv.getPlayers()) if (p.getId() == id) ctl.selectPlayer(p, null);
             }
             case "concede" -> { if (ctl != null) ctl.concede(); }
+            case "stops" -> { autopilot.configure(m.get("on"), m.get("my"), m.get("opp")); scheduleAutopilot(); }
+            case "passTurn" -> {
+                // Engine-native "yield until end of turn"; it still stops for any decision (blockers, targets...).
+                if (ctl instanceof forge.player.PlayerControllerHuman pch) {
+                    pch.autoPassUntilEndOfTurn();
+                    if (pch.getInputProxy().getInput() instanceof forge.gamemodes.match.input.InputPassPriority ipp) ipp.passPriority();
+                }
+            }
             case "answer" -> {
                 synchronized (promptLock) {
                     if (openAnswer == null || !Objects.equals(((Number) m.get("pid")).intValue(), openPrompt.get("pid"))) return;
@@ -143,6 +156,7 @@ public final class WebGuiGame extends AbstractGuiGame {
             stack.add(sj);
         }
         s.put("stack", stack);
+        s.put("autopilot", autopilot.toJson());
         Map<String, Object> prompt = new LinkedHashMap<>();
         prompt.put("text", promptText);
         prompt.put("ok", btn1On ? btn1 : null);
@@ -212,6 +226,34 @@ public final class WebGuiGame extends AbstractGuiGame {
                     if (c.getId() == id) return c;
         for (StackItemView si : gv.getStack()) if (si.getSourceCard() != null && si.getSourceCard().getId() == id) return si.getSourceCard();
         return null;
+    }
+
+    // ---------------------------------------------------------------- autopilot
+    private void scheduleAutopilot() {
+        ScheduledFuture<?> p = pendingAuto;
+        if (p != null) p.cancel(false);
+        pendingAuto = debounce.schedule(() -> HeadlessGuiBase.EDT.execute(() -> {
+            try { autopilotTick(); } catch (Throwable t) { t.printStackTrace(); }
+        }), 150, TimeUnit.MILLISECONDS);
+    }
+
+    /** Runs on the EDT. Passes the open priority prompt when the engine says this seat has no legal play. */
+    void autopilotTick() {
+        if (gameOver) return;
+        synchronized (promptLock) { if (openPrompt != null) return; }
+        if (!(getGameController() instanceof forge.player.PlayerControllerHuman pch)) return;
+        if (!(pch.getInputProxy().getInput() instanceof forge.gamemodes.match.input.InputPassPriority ipp)) return;
+        GameView gv = getGameView();
+        PlayerView me = getCurrentPlayer();
+        if (gv == null || me == null) return;
+        boolean myTurn = gv.getPlayerTurn() != null && gv.getPlayerTurn().getId() == me.getId();
+        String phase = gv.getPhase() == null ? null : gv.getPhase().name();
+        boolean hasActions;
+        try { hasActions = me.hasAvailableActions(); } catch (NullPointerException e) { hasActions = true; } // not scanned yet: stop
+        if (autopilot.shouldPass(hasActions, myTurn, phase)) {
+            autoPassed.incrementAndGet();
+            ipp.passPriority();
+        }
     }
 
     // ---------------------------------------------------------------- blocking prompts
@@ -386,7 +428,7 @@ public final class WebGuiGame extends AbstractGuiGame {
     @Override public void showCombat() { scheduleSnapshot(); }
     @Override public void showPromptMessage(PlayerView playerView, String message, CardView card) { promptText = message == null ? "" : message; scheduleSnapshot(); }
     @Override public void updateButtons(PlayerView owner, String label1, String label2, boolean enable1, boolean enable2, boolean focus1) {
-        btn1 = label1; btn2 = label2; btn1On = enable1; btn2On = enable2; scheduleSnapshot();
+        btn1 = label1; btn2 = label2; btn1On = enable1; btn2On = enable2; scheduleSnapshot(); scheduleAutopilot();
     }
     @Override public void flashIncorrectAction() { toast = "Isso não é permitido agora"; scheduleSnapshot(); }
     @Override public void alertUser() { }

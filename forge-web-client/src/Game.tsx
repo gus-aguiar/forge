@@ -13,6 +13,31 @@ const PHASES: Record<string, string> = {
 const PHASE_STRIP = ['UPKEEP', 'DRAW', 'MAIN1', 'COMBAT_DECLARE_ATTACKERS', 'COMBAT_DECLARE_BLOCKERS', 'COMBAT_DAMAGE', 'MAIN2', 'END_OF_TURN'];
 const PHASE_SHORT: Record<string, string> = { UPKEEP: 'Man', DRAW: 'Cpr', MAIN1: 'P1', COMBAT_DECLARE_ATTACKERS: 'Atq', COMBAT_DECLARE_BLOCKERS: 'Blq', COMBAT_DAMAGE: 'Dano', MAIN2: 'P2', END_OF_TURN: 'Fim' };
 
+const STOPS_KEY = 'forge.stops';
+const STOP_PHASES = ['UPKEEP', 'DRAW', 'MAIN1', 'COMBAT_BEGIN', 'COMBAT_DECLARE_ATTACKERS', 'COMBAT_DECLARE_BLOCKERS', 'COMBAT_DAMAGE', 'MAIN2', 'END_OF_TURN'];
+
+/** Autopilot settings: on/off plus per-phase stops for my turn and the opponents' turns. */
+function StopsSheet({ ap, onChange, onClose }: { ap: { on: boolean; my: string[]; opp: string[] }; onChange: (v: { on: boolean; my: string[]; opp: string[] }) => void; onClose: () => void }) {
+  const toggle = (side: 'my' | 'opp', ph: string) => onChange({ ...ap, [side]: ap[side].includes(ph) ? ap[side].filter((x) => x !== ph) : [...ap[side], ph] });
+  return (
+    <div className="sheet-wrap" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t('Piloto automático')}>
+        <h2 className="ask">{t('Piloto automático')}</h2>
+        <label className="ap-row"><input type="checkbox" checked={ap.on} onChange={(e) => onChange({ ...ap, on: e.target.checked })} /> {t('Passar sozinho quando não houver jogada possível')}</label>
+        <p className="fine">{t('Paradas: o jogo sempre para nestas fases, mesmo sem jogada.')}</p>
+        <table className="stops"><thead><tr><th></th><th>{t('Meu turno')}</th><th>{t('Oponentes')}</th></tr></thead>
+          <tbody>{STOP_PHASES.map((ph) => (
+            <tr key={ph}><td>{t(PHASES[ph] ?? ph)}</td>
+              <td><input type="checkbox" aria-label={`${t('Meu turno')} ${t(PHASES[ph])}`} checked={ap.my.includes(ph)} onChange={() => toggle('my', ph)} /></td>
+              <td><input type="checkbox" aria-label={`${t('Oponentes')} ${t(PHASES[ph])}`} checked={ap.opp.includes(ph)} onChange={() => toggle('opp', ph)} /></td></tr>
+          ))}</tbody></table>
+        <button className="btn big" onClick={() => onChange({ ...ap, my: [...new Set([...ap.my, 'COMBAT_BEGIN', 'COMBAT_DECLARE_BLOCKERS', 'COMBAT_DAMAGE'])] })}>{t('Sempre parar no meu combate')}</button>
+        <button className="btn primary big" onClick={onClose}>{t('Pronto')}</button>
+      </div>
+    </div>
+  );
+}
+
 export const img = (name?: string) => name ? `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}&format=image&version=normal` : '';
 
 function wsUrl(s: Session) {
@@ -34,7 +59,10 @@ function useForgeSocket(session: Session) {
       setConn('connecting');
       const w = new WebSocket(wsUrl(session));
       ws.current = w;
-      w.onopen = () => { retry = 0; setConn('open'); };
+      w.onopen = () => {
+        retry = 0; setConn('open');
+        try { const st = JSON.parse(localStorage.getItem(STOPS_KEY) ?? 'null'); if (st) w.send(JSON.stringify({ t: 'stops', ...st })); } catch { /* ignore */ }
+      };
       w.onmessage = (e) => {
         const m = JSON.parse(e.data);
         if (m.t === 'state') { setState(m); if (m.toast) setToast(m.toast); }
@@ -178,6 +206,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
   const [inspect, setInspect] = useState<Card | null>(null);
   const [stackOpen, setStackOpen] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [stopsOpen, setStopsOpen] = useState(false);
   const [hot, setHot] = useState(false);
   const feed = useOpponentFeed(state);
   const [hover, setHover] = useState<number | null>(null);
@@ -229,6 +258,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
       <Battlefield p={opp} mine={false} onAct={act} onInspect={setInspect} />
 
       <div className="midline">
+        <button className={`ap-chip ${state.autopilot?.on === false ? 'off' : ''}`} onClick={() => setStopsOpen(true)} aria-label={t('Piloto automático e paradas')}>{state.autopilot?.on === false ? 'AP off' : 'AP'}</button>
         <span className="turn">T{state.turn} · {myTurn ? t('Seu turno') : t('Turno de {0}', opp.name)}</span>
         <ol className="phases">{PHASE_STRIP.map((ph) => <li key={ph} className={state.phase === ph || (ph === 'COMBAT_DAMAGE' && state.phase?.includes('DAMAGE')) ? 'now' : ''}>{t(PHASE_SHORT[ph])}</li>)}</ol>
         <AnimatePresence>{state.stack.length > 0 && <motionChip.button key="chip" className="stack-chip" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} onClick={() => setStackOpen(true)}>Pilha {state.stack.length}</motionChip.button>}</AnimatePresence>
@@ -249,6 +279,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
         <div className="buttons">
           {state.prompt.cancel && <button className="btn big" onClick={() => send({ t: 'cancel' })}>{label(state.prompt.cancel)}</button>}
           {state.prompt.ok && <button className="btn primary big" onClick={() => send({ t: 'ok' })}>{label(state.prompt.ok)}</button>}
+          {state.prompt.text.startsWith('Priority') && <button className="btn big pass-turn" onClick={() => send({ t: 'passTurn' })} title={t('Passar até o fim do turno')}>⏭</button>}
           {!state.prompt.ok && !state.prompt.cancel && <span className="waiting">{conn === 'open' ? t('Aguardando {0}…', opp.name) : t('Reconectando…')}</span>}
         </div>
       </footer>
@@ -297,12 +328,15 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
         <div className="sheet-wrap" onClick={() => setMenu(false)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <h2 className="ask">{t('Sala {0}', session.code)}</h2>
+            <button className="btn big" onClick={() => { setStopsOpen(true); setMenu(false); }}>{t('Piloto automático e paradas')}</button>
             <button className="btn big" onClick={() => { send({ t: 'concede' }); setMenu(false); }}>{t('Desistir da partida')}</button>
             <button className="btn big" onClick={onLeave}>{t('Sair para o início')}</button>
             <button className="btn ghost" onClick={() => setMenu(false)}>{t('Voltar ao jogo')}</button>
           </div>
         </div>
       )}
+      {stopsOpen && <StopsSheet ap={state.autopilot ?? { on: true, my: [], opp: [] }} onClose={() => setStopsOpen(false)}
+        onChange={(v) => { try { localStorage.setItem(STOPS_KEY, JSON.stringify(v)); } catch { /* ignore */ } send({ t: 'stops', ...v }); }} />}
       {state.gameOver && (
         <div className="sheet-wrap">
           <div className="sheet over">
