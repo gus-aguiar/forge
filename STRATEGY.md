@@ -52,6 +52,18 @@ CLAUDE.md e .maestri/ ficam fora dos commits.
 Uma mudança está alinhada quando melhora como o jogador entende ou controla a partida em Desktop e Mobile, toca só módulos permitidos, preserva a regressão AI vs AI e vem com a saída real que prova isso.
 Uma mudança deve ser recusada quando altera o motor sem ADR aprovada, só funciona em um alvo, expõe internals do motor ao jogador, usa material de terceiros, ou entra em master sem o merge do Gustavo.
 
+## Revisão 2026-11-30 (proposta — aguarda o Gustavo, ver docs/DECISOES-PENDENTES.md #1)
+
+Decisões tomadas pelo Gustavo em 2026-11-30 que substituem trechos do rascunho acima:
+
+- **Alvo principal: web mobile-first** (PWA em React + TypeScript, ADR-0002), com o motor upstream no servidor via WebSocket. O cliente libGDX deixa de ser a aposta; o Swing segue congelado. O APK, se vier, embrulha o mesmo PWA.
+- **Duas pessoas por link, só com nome**: única exceção online permitida (salas efêmeras, sem conta, sem dados pessoais guardados). Netplay do motor, contas e serviços online continuam fora.
+- **Merge e deploy pelos agentes** em `gus/main` quando o CI (build + smoke Playwright) está verde, como diz o CLAUDE.md global. `master` continua espelho do upstream.
+- **Upstream contínuo**: sync diário automático do Card-Forge master, gated por smoke, com deploy automático e rollback.
+- **Identidade**: tema roxo com contraste AA medido e playmats originais (CSS/SVG).
+
+Continuam valendo: Regra de Ouro (motor intocável; o único toque fora dos módulos novos é uma linha `<module>` no pom raiz), tudo original/GPL-3.0, animação nunca segura prioridade e respeita reduzir movimento, nenhum ID interno na tela.
+
 ## Hipotéticos (vereditos recomendados pelo agente)
 
 O Gustavo não respondeu estes cenários; cada um fecha com o veredito que o agente recomenda e o melhor motivo.
