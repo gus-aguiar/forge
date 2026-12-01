@@ -1,0 +1,35 @@
+name: web-ci
+# PRs: build + smoke do slice web. Push em gus/main: idem + deploy (se DEPLOY_ENABLED).
+on:
+  pull_request:
+    branches: [gus/main]
+  push:
+    branches: [gus/main]
+  workflow_dispatch:
+concurrency: { group: "web-ci-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  build-smoke-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: maven }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: forge-web-client/package-lock.json }
+      - name: Build forge-web + client
+        run: |
+          mvn -B -q -pl forge-web -am -DskipTests package
+          cd forge-web-client && npm ci && npm run build
+      - name: Smoke (partida vs IA, 390px)
+        run: |
+          (cd forge-gui && nohup java -jar ../forge-web/target/forge-web.jar > /tmp/forge-web.log 2>&1 &)
+          (cd forge-web-client && nohup npx vite preview --port 4173 > /tmp/preview.log 2>&1 &)
+          for i in $(seq 1 60); do curl -fs localhost:8090/api/health && break; sleep 3; done
+          cd forge-web-client && npx playwright install --with-deps chromium > /dev/null
+          ok=0; for t in 1 2 3; do node smoke.mjs http://localhost:4173 --throttle 1 | tee /tmp/smoke.log; grep -q "\[smoke\] OK" /tmp/smoke.log && { ok=1; break; }; done
+          [ $ok = 1 ] || { tail -60 /tmp/forge-web.log; exit 1; }
+      - name: Deploy
+        if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+        env: { SSH_KEY: "${{ secrets.VPS_SSH_KEY }}", VPS_HOST: "${{ secrets.VPS_HOST }}", VPS_KNOWN_HOSTS: "${{ secrets.VPS_KNOWN_HOSTS }}" }
+        run: ./deploy/deploy-vps.sh
