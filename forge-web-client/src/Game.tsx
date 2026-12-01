@@ -180,6 +180,8 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
   const [menu, setMenu] = useState(false);
   const [hot, setHot] = useState(false);
   const feed = useOpponentFeed(state);
+  const [hover, setHover] = useState<number | null>(null);
+  const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px) and (hover: hover)').matches;
   const [pending, setPending] = useState<{ id: number; at: number } | null>(null);
   const [rejectedId, setRejectedId] = useState<number | null>(null);
   // An optimistic drop is rejected if the engine flashes an error, or the card is still in hand
@@ -214,7 +216,9 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
   const top = state.stack[0];
 
   return (
-    <LayoutGroup><div className={`game ${myTurn ? 'my-turn' : 'their-turn'}`}>
+    <LayoutGroup><div className={`game ${myTurn ? 'my-turn' : 'their-turn'}`}
+      onMouseOver={wide ? (e) => { const el = (e.target as HTMLElement).closest('[data-card-id]'); setHover(el ? Number(el.getAttribute('data-card-id')) : null); } : undefined}
+      onMouseLeave={wide ? () => setHover(null) : undefined}>
       <header className="top">
         <PlayerBar p={opp} active={!myTurn} priority={state.priorityPlayer === opp.id} onSelect={() => send({ t: 'player', id: opp.id })} />
         <button className="icon" aria-label="Menu" onClick={() => setMenu(true)}>⋯</button>
@@ -264,6 +268,16 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
             {state.prompt.ok && <button className="btn primary big" onClick={() => send({ t: 'ok' })}>{label(state.prompt.ok)}</button>}
           </div>
         </div>
+      )}
+      {wide && (
+        <aside className="hover-preview" aria-hidden>
+          {hover != null && cardsById.get(hover) && !cardsById.get(hover)!.hidden ? (
+            <>
+              <CardFace c={cardsById.get(hover)!} size="lg" />
+              {cardsById.get(hover)!.text && <p className="rules">{cardsById.get(hover)!.text}</p>}
+            </>
+          ) : <p className="fine">Passe o mouse sobre uma carta para ver os detalhes. Arraste da mão para o seu campo para jogar.</p>}
+        </aside>
       )}
       <StackSpot top={top} Face={CardFace} onOpen={() => setStackOpen(true)} />
       <AnimatePresence>{toast && <motionChip.div key={toast} className="toast" role="status" initial={{ opacity: 0, y: 12, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, x: '-50%' }}>{pt(toast)}</motionChip.div>}</AnimatePresence>

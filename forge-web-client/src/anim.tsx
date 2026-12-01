@@ -107,6 +107,7 @@ function HandCard({ c, i, n, Face, dropZone, onPlay, onInspect, onHot, rejected 
         }}
         onTap={() => { if (!dragged.current) onInspect(c); }}
         data-hand-id={c.id}
+        data-card-id={c.id}
         aria-label={`${c.name}${c.selectable ? ', pode jogar' : ''}`}
       >
         <Face c={c} size="md" />
@@ -140,6 +141,7 @@ export function BoardCard({ c, mine, Face, onAct, onInspect }: { c: Card; mine: 
       animate={{ opacity: c.tapped ? 0.8 : 1, scale: c.tapped ? 0.92 : 1, y: lunge, rotate: c.tapped ? 14 : 0 }}
       exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.2 } }}
       transition={SETTLE}
+      data-card-id={c.id}
       aria-label={`${c.name}${c.tapped ? ', virada' : ''}${c.attacking ? ', atacando' : ''}`}
     >
       <Face c={c} size="sm" />
@@ -174,6 +176,7 @@ export function LandGroup({ cards, Face, onAct, onInspect }: { cards: Card[]; Fa
       initial={{ opacity: 0, scale: 1.35, y: 30 }}
       animate={{ opacity: untapped.length === 0 ? 0.5 : 1, scale: 1, y: 0 }}
       transition={SETTLE}
+      data-card-id={rep.id}
       aria-label={`${rep.name}: ${untapped.length} de ${cards.length} desviradas`}
     >
       <Face c={rep} size="sm" />
