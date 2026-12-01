@@ -148,6 +148,15 @@ public final class WebGuiGame extends AbstractGuiGame {
         prompt.put("ok", btn1On ? btn1 : null);
         prompt.put("cancel", btn2On ? btn2 : null);
         s.put("prompt", prompt);
+        // Cards the engine wants picked that may live outside visible zones (library search, etc.).
+        forge.gamemodes.match.Selection sel = getSelection();
+        if (sel != null && !sel.cards().isEmpty()) {
+            Map<String, Object> sj = new LinkedHashMap<>();
+            sj.put("cards", cards(sel.cards(), combat, false));
+            sj.put("min", sel.min());
+            sj.put("max", sel.max());
+            s.put("selection", sj);
+        }
         if (toast != null) { s.put("toast", toast); toast = null; }
         return s;
     }

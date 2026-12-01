@@ -29,11 +29,27 @@ final class HeadlessGuiBase implements IGuiBase {
     @Override public boolean isLibgdxPort() { return false; }
     @Override public String getCurrentVersion() { return "web"; }
     @Override public String getUserAgent() { return "Forge/" + forge.util.BuildInfo.getVersionString() + " (web)"; }
-    @Override public void invokeInEdtNow(Runnable r) { r.run(); }
-    @Override public void invokeInEdtLater(Runnable r) { r.run(); }
-    @Override public void invokeInEdtAndWait(Runnable r) { r.run(); }
+    /**
+     * A real single "GUI thread", like Swing's EDT. Forge's input flow assumes click handling and
+     * prompt display are serialized on one thread; running them inline races (a stale "Waiting for…"
+     * can overwrite a fresh prompt). Client clicks are routed through {@link #EDT} too.
+     */
+    private static final Thread[] EDT_THREAD = new Thread[1];
+    static final java.util.concurrent.ExecutorService EDT = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "web-edt"); t.setDaemon(true); EDT_THREAD[0] = t; return t; });
+    static boolean onEdt() { return Thread.currentThread() == EDT_THREAD[0]; }
+    private static void safe(Runnable r) { try { r.run(); } catch (Throwable t) { t.printStackTrace(); } }
+
+    @Override public void invokeInEdtNow(Runnable r) { invokeInEdtAndWait(r); }
+    @Override public void invokeInEdtLater(Runnable r) { EDT.execute(() -> safe(r)); }
+    @Override public void invokeInEdtAndWait(Runnable r) {
+        if (onEdt()) { r.run(); return; }
+        try { EDT.submit(() -> safe(r)).get(); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        catch (java.util.concurrent.ExecutionException e) { e.printStackTrace(); }
+    }
     @Override public void runBackgroundTask(String message, Runnable task) { new Thread(task, "bg").start(); }
-    @Override public boolean isGuiThread() { return false; }
+    @Override public boolean isGuiThread() { return onEdt(); }
     @Override public String getAssetsDir() { return assetsDir; }
     @Override public ImageFetcher getImageFetcher() { return null; }
     @Override public ISkinImage getSkinIcon(FSkinProp skinProp) { return null; }

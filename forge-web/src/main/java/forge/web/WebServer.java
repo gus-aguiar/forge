@@ -206,7 +206,8 @@ public final class WebServer {
                 Seat seat = (Seat) a[1];
                 try {
                     @SuppressWarnings("unchecked") Map<String, Object> m = JSON.readValue(message, Map.class);
-                    seat.gui.onClientMessage(m);
+                    if ("answer".equals(m.get("t"))) seat.gui.onClientMessage(m); // never via EDT: the asker may hold it
+                    else HeadlessGuiBase.EDT.execute(() -> { try { seat.gui.onClientMessage(m); } catch (Throwable t) { t.printStackTrace(); } });
                 } catch (Exception e) { e.printStackTrace(); }
             }
             @Override public void onClose(WebSocket conn, int code, String reason, boolean remote) {

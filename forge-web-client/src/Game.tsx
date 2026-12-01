@@ -228,6 +228,8 @@ export function Game({ session, onLeave }: { session: Session; onLeave: () => vo
   const opp = state.players.find((p) => p.id !== state.me)!;
   const act = (c: Card) => { send({ t: 'card', id: c.id }); };
   const myTurn = state.activePlayer === me.id;
+  const onBoard = new Set(state.players.flatMap((p) => [...p.hand, ...p.battlefield].map((c) => c.id)));
+  const offBoard = (state.selection?.cards ?? []).filter((c) => !onBoard.has(c.id));
   const top = state.stack[0];
 
   return (
@@ -270,6 +272,22 @@ export function Game({ session, onLeave }: { session: Session; onLeave: () => vo
         </div>
       </footer>
 
+      {offBoard.length > 0 && (
+        <div className="picker" role="dialog" aria-label="Escolha">
+          <p className="picker-q">{cleanPrompt(state.prompt.text, state.phase)}</p>
+          <div className="picker-row">
+            {offBoard.map((c) => (
+              <button key={c.id} className={`pick ${c.selected ? 'on' : ''}`} onClick={() => act(c)} onContextMenu={(e) => { e.preventDefault(); setInspect(c); }}>
+                <CardFace c={c} size="md" />
+              </button>
+            ))}
+          </div>
+          <div className="buttons">
+            {state.prompt.cancel && <button className="btn big" onClick={() => send({ t: 'cancel' })}>{label(state.prompt.cancel)}</button>}
+            {state.prompt.ok && <button className="btn primary big" onClick={() => send({ t: 'ok' })}>{label(state.prompt.ok)}</button>}
+          </div>
+        </div>
+      )}
       {toast && <div className="toast" role="status">{toast}</div>}
       {inspect && <Inspect c={cardsById.get(inspect.id) ?? inspect} onClose={() => setInspect(null)} action={(cardsById.get(inspect.id) ?? inspect).selectable ? { label: me.hand.some((h) => h.id === inspect.id) ? 'Jogar' : 'Selecionar', run: () => act(inspect) } : undefined} />}
       {stackOpen && (
