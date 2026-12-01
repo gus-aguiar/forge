@@ -314,15 +314,30 @@ public final class WebGuiGame extends AbstractGuiGame {
     }
 
     @Override public Map<CardView, Integer> assignCombatDamage(CardView attacker, List<CardView> blockers, int damage, GameEntityView defender, boolean overrideOrder, boolean maySkip) {
-        // Slice: lethal to each blocker in order, remainder to the last one (engine re-validates).
+        // With several blockers the player picks who takes lethal damage first; the rest follows in order,
+        // leftover goes to the last one (the engine re-validates the assignment).
+        List<CardView> order = new ArrayList<>(blockers);
+        if (blockers.size() > 1) {
+            String who = attacker.getCurrentState() == null ? "o atacante" : attacker.getCurrentState().getName();
+            List<CardView> picked = new ArrayList<>();
+            List<CardView> left = new ArrayList<>(blockers);
+            while (left.size() > 1) {
+                List<CardView> r = pick("choose", who + ": " + damage + " de dano. Quem recebe dano letal " + (picked.isEmpty() ? "primeiro" : "depois") + "?", left, 1, 1, null);
+                if (r.isEmpty()) break;
+                picked.add(r.get(0));
+                left.remove(r.get(0));
+            }
+            picked.addAll(left);
+            order = picked;
+        }
         Map<CardView, Integer> out = new LinkedHashMap<>();
-        int left = damage;
-        for (int i = 0; i < blockers.size(); i++) {
-            CardView b = blockers.get(i);
+        int rest = damage;
+        for (int i = 0; i < order.size(); i++) {
+            CardView b = order.get(i);
             int lethal = Math.max(0, b.getCurrentState().getToughness() - b.getDamage());
-            int give = i == blockers.size() - 1 ? left : Math.min(left, lethal);
+            int give = i == order.size() - 1 ? rest : Math.min(rest, lethal);
             out.put(b, give);
-            left -= give;
+            rest -= give;
         }
         return out;
     }
