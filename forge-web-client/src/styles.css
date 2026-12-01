@@ -208,3 +208,9 @@ img { -webkit-user-drag: none; user-select: none; }
 .deck-chip.on { outline: 2px solid var(--gold); background: #33205a; }
 .deck-chip::before { content: ""; width: 14px; height: 14px; border-radius: 50%; display: block; margin-bottom: 2px; }
 .deck-chip.c-R::before { background: #f08a6b } .deck-chip.c-G::before { background: #7fcb8d } .deck-chip.c-U::before { background: #7fb6e8 } .deck-chip.c-W::before { background: #f3edd6 } .deck-chip.c-B::before { background: #a99fb0 }
+
+/* opponent action feed */
+.feed { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 11; display: grid; gap: 4px; width: min(92vw, 420px); pointer-events: none; }
+.feed-line { margin: 0; padding: 6px 12px; border-radius: 10px; background: #1c1131f0; border: 1px solid var(--line); font-size: 13px; color: var(--ink); box-shadow: 0 6px 18px #0008; }
+.feed-line.attack { border-color: #f0a6d6; } .feed-line.life { border-color: #ff8a80; color: #ffd8d0; } .feed-line.cast { border-color: #8b5cf6; }
+.game { position: relative; }

@@ -3,6 +3,7 @@ import type { Card, Lobby, Player, Prompt, Session, State } from './types';
 import { AnimatePresence, LayoutGroup, motion as motionChip } from 'motion/react';
 import { BoardCard, HandFan, LandGroup, Life, StackSpot } from './anim';
 import { pt } from './i18n';
+import { Feed, useOpponentFeed } from './feed';
 
 const PHASES: Record<string, string> = {
   UNTAP: 'Desvirar', UPKEEP: 'Manutenção', DRAW: 'Compra', MAIN1: 'Principal 1', COMBAT_BEGIN: 'Início do combate',
@@ -178,6 +179,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
   const [stackOpen, setStackOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const [hot, setHot] = useState(false);
+  const feed = useOpponentFeed(state);
   const [pending, setPending] = useState<{ id: number; at: number } | null>(null);
   const [rejectedId, setRejectedId] = useState<number | null>(null);
   // An optimistic drop is rejected if the engine flashes an error, or the card is still in hand
@@ -219,6 +221,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
       </header>
       <div className="opp-hand" aria-label={`Mão do oponente: ${opp.handCount}`}>{Array.from({ length: Math.min(opp.handCount, 10) }).map((_, i) => <span key={i} />)}</div>
 
+      <Feed lines={feed} />
       <Battlefield p={opp} mine={false} onAct={act} onInspect={setInspect} />
 
       <div className="midline">
