@@ -377,7 +377,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
         </aside>
       )}
       <StackSpot top={top} Face={CardFace} onOpen={() => setStackOpen(true)} />
-      <AnimatePresence>{toast && <motionChip.div key={toast} className="toast" role="status" initial={{ opacity: 0, y: 12, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, x: '-50%' }}>{t(pt(toast))}</motionChip.div>}</AnimatePresence>
+      <AnimatePresence>{(toast || localToast) && <motionChip.div key={toast ?? localToast!} className="toast" role="status" initial={{ opacity: 0, y: 12, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, x: '-50%' }}>{toast ? t(pt(toast)) : localToast}</motionChip.div>}</AnimatePresence>
       {inspect && <Inspect c={cardsById.get(inspect.id) ?? inspect} onClose={() => setInspect(null)} action={(cardsById.get(inspect.id) ?? inspect).selectable ? { label: me.hand.some((h) => h.id === inspect.id) ? t('Jogar') : t('Selecionar'), run: () => act(inspect) } : undefined} />}
       {stackOpen && (
         <div className="sheet-wrap" onClick={() => setStackOpen(false)}>
@@ -411,12 +411,11 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
             <p className="fine">{t('Sempre para se alguém mirar você ou suas permanentes, e em toda decisão.')}</p>
             <button className="btn ghost" onClick={() => { setUntilOpen(false); setStopsOpen(true); }}>{t('Paradas por fase')}</button>
             {state.autopilot?.on !== false
-              ? <button className="btn ghost" onClick={() => { send({ t: 'passUntil', until: 'off' }); setUntilOpen(false); }}>{t('Desligar (controle total)')}</button>
-              : <button className="btn ghost" onClick={() => { send({ t: 'stops', on: true }); setUntilOpen(false); }}>{t('Ligar piloto automático')}</button>}
+              ? <button className="btn ghost" onClick={() => { saveStops({ ...(state.autopilot ?? { my: [], opp: [] }), on: false }); send({ t: 'passUntil', until: 'off' }); setUntilOpen(false); }}>{t('Desligar (controle total)')}</button>
+              : <button className="btn ghost" onClick={() => { saveStops({ ...(state.autopilot ?? { my: [], opp: [] }), on: true }); send({ t: 'stops', on: true }); setUntilOpen(false); }}>{t('Ligar piloto automático')}</button>}
           </div>
         </div>
       )}
-      {localToast && <div className="toast" role="status" style={{ transform: 'translateX(-50%)' }}>{localToast}</div>}
       {stopsOpen && <StopsSheet ap={state.autopilot ?? { on: true, my: [], opp: [] }} onClose={() => setStopsOpen(false)}
         onChange={(v) => { saveStops(v); send({ t: 'stops', ...v }); }} />}
       {state.gameOver && (

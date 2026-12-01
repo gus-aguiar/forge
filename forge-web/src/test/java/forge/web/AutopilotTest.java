@@ -22,7 +22,11 @@ public class AutopilotTest {
         assertFalse(((List<?>) a.toJson().get("my")).contains("BOGUS"));
         assertFalse(a.shouldPass(false, false, "UPKEEP", true), "forced stop when an opponent targets me");
         assertTrue(a.shouldPass(false, false, "UPKEEP", false));
-        assertFalse(WebGuiGame.targetsMe(null, null));
+        assertNull(WebGuiGame.targetingMe(null, null));
+        assertTrue(WebGuiGame.targetsMe(2, List.of(1), List.of(), 1), "opponent targets me");
+        assertTrue(WebGuiGame.targetsMe(2, List.of(), List.of(3, 1), 1), "opponent targets my permanent");
+        assertFalse(WebGuiGame.targetsMe(1, List.of(1), List.of(1), 1), "my own spell");
+        assertFalse(WebGuiGame.targetsMe(2, List.of(3), List.of(3), 1), "someone else");
         a.configure(false, null, null);
         assertFalse(a.shouldPass(false, false, "UPKEEP"), "disabled autopilot never passes");
     }

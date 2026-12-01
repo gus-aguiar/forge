@@ -283,14 +283,22 @@ public final class WebGuiGame extends AbstractGuiGame {
         scheduleSnapshot();
     }
 
-    /** True when the top of the stack is an opponent's object that targets {@code me} or a card {@code me} controls. */
-    static boolean targetsMe(StackItemView top, PlayerView me) {
-        if (top == null || me == null) return false;
-        PlayerView by = top.getActivatingPlayer();
-        if (by != null && by.getId() == me.getId()) return false;
-        if (top.getTargetPlayers() != null) for (PlayerView p : top.getTargetPlayers()) if (p.getId() == me.getId()) return true;
-        if (top.getTargetCards() != null) for (CardView c : top.getTargetCards()) if (c.getController() != null && c.getController().getId() == me.getId()) return true;
-        return false;
+    /** The first opponent object anywhere on the stack that targets {@code me} or a card {@code me} controls, or null. */
+    static StackItemView targetingMe(Iterable<StackItemView> stack, PlayerView me) {
+        if (stack == null || me == null) return null;
+        for (StackItemView si : stack) {
+            List<Integer> players = new ArrayList<>(), controllers = new ArrayList<>();
+            if (si.getTargetPlayers() != null) for (PlayerView p : si.getTargetPlayers()) players.add(p.getId());
+            if (si.getTargetCards() != null) for (CardView c : si.getTargetCards()) if (c.getController() != null) controllers.add(c.getController().getId());
+            if (targetsMe(si.getActivatingPlayer() == null ? null : si.getActivatingPlayer().getId(), players, controllers, me.getId())) return si;
+        }
+        return null;
+    }
+
+    /** Pure rule: an opponent's object targets me if it targets me as a player or any card I control. */
+    static boolean targetsMe(Integer activator, List<Integer> targetPlayers, List<Integer> targetCardControllers, int me) {
+        if (activator != null && activator == me) return false;
+        return targetPlayers.contains(me) || targetCardControllers.contains(me);
     }
 
     private void scheduleAutopilot() {
@@ -314,9 +322,9 @@ public final class WebGuiGame extends AbstractGuiGame {
         String phase = gv.getPhase() == null ? null : gv.getPhase().name();
         boolean hasActions;
         try { hasActions = me.hasAvailableActions(); } catch (NullPointerException e) { hasActions = true; } // not scanned yet: stop
-        boolean targeted = targetsMe(gv.peekStack(), me);
+        StackItemView top = targetingMe(gv.getStack(), me);
+        boolean targeted = top != null;
         if (targeted) {
-            StackItemView top = gv.peekStack();
             String by = top.getActivatingPlayer() == null ? "?" : top.getActivatingPlayer().getName();
             String what = top.getSourceCard() == null ? top.getText() : top.getSourceCard().getName();
             stopReason = by + "|" + what;
