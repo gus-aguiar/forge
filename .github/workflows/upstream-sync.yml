@@ -1,0 +1,43 @@
+name: upstream-sync
+on:
+  schedule: [{ cron: "0 6 * * *" }]
+  workflow_dispatch:
+permissions: { contents: write, pull-requests: write, issues: write, packages: write }
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: gus/main, fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: maven }
+      - name: Merge upstream
+        id: merge
+        run: |
+          git config user.name "forge-sync-bot"; git config user.email "actions@users.noreply.github.com"
+          git remote add upstream https://github.com/Card-Forge/forge.git
+          git fetch upstream master
+          B=sync/$(date -u +%F); echo "branch=$B" >> $GITHUB_OUTPUT
+          git checkout -b $B
+          if git merge --no-edit upstream/master; then echo "ok=1" >> $GITHUB_OUTPUT; else git merge --abort; echo "ok=0" >> $GITHUB_OUTPUT; fi
+      - name: Test (scoped) + build
+        id: test
+        if: steps.merge.outputs.ok == '1'
+        run: |
+          mvn -B -q -pl forge-gui-desktop -am -DskipTests package
+          if [ -d forge-web ]; then mvn -B -pl forge-web -am test; fi
+          if [ -f forge-web-client/package.json ]; then cd forge-web-client && npm ci && npx playwright install --with-deps chromium && npm run smoke; fi
+      - name: Fast-forward gus/main
+        if: steps.merge.outputs.ok == '1' && success()
+        run: git push origin HEAD:gus/main
+      - name: Deploy
+        if: steps.merge.outputs.ok == '1' && success() && vars.DEPLOY_ENABLED == 'true'
+        env: { SSH_KEY: "${{ secrets.VPS_SSH_KEY }}", VPS_HOST: "${{ secrets.VPS_HOST }}" }
+        run: ./deploy/deploy-vps.sh
+      - name: Report failure (no deploy)
+        if: failure() || steps.merge.outputs.ok == '0'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          B=${{ steps.merge.outputs.branch }}
+          if [ "${{ steps.merge.outputs.ok }}" = "1" ]; then git push origin HEAD:$B && gh pr create --base gus/main --head $B --title "upstream sync $B falhou nos testes" --body "Log: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Não deployado."; fi
+          gh issue create --title "upstream-sync falhou ($B)" --body "Conflito ou teste vermelho. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Nada foi deployado."
