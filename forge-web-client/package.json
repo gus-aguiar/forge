@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "smoke": "node smoke.mjs"
+    "smoke": "node smoke.mjs",
+    "test": "node --test --experimental-strip-types src/rules.test.ts"
   },
   "dependencies": {
     "motion": "^11.11.17",
