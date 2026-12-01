@@ -360,7 +360,7 @@ public final class WebGuiGame extends AbstractGuiGame {
     @Override public void updateButtons(PlayerView owner, String label1, String label2, boolean enable1, boolean enable2, boolean focus1) {
         btn1 = label1; btn2 = label2; btn1On = enable1; btn2On = enable2; scheduleSnapshot();
     }
-    @Override public void flashIncorrectAction() { toast = "That isn't allowed right now"; scheduleSnapshot(); }
+    @Override public void flashIncorrectAction() { toast = "Isso não é permitido agora"; scheduleSnapshot(); }
     @Override public void alertUser() { }
     @Override public void handleGameEvent(GameEvent event) { scheduleSnapshot(); }
     @Override public void updatePhase(boolean saveState) { scheduleSnapshot(); }
