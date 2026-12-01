@@ -26,6 +26,8 @@ jobs:
         run: |
           mvn -B -q -pl forge-web -am -DskipTests package
           cd forge-web-client && npm ci && npm run build
+      - name: Java tests (forge-web only)
+        run: mvn -B -pl forge-web -am test -Dtest='forge.web.**' -Dsurefire.failIfNoSpecifiedTests=false
       - name: Smoke (partida vs IA, 390px)
         run: |
           (cd forge-gui && nohup java -jar ../forge-web/target/forge-web.jar > /tmp/forge-web.log 2>&1 &)
