@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { State } from './types';
+import { t } from './i18n';
 
 type Line = { id: number; text: string; tone: 'cast' | 'land' | 'attack' | 'life' };
 
@@ -30,13 +31,13 @@ export function useOpponentFeed(state: State | null) {
     for (const s of state.stack) {
       if (prevStack.has(s.id) || !s.source) continue;
       const mine = mePrev.hand.some((c) => c.id === s.source!.id) || me.battlefield.some((c) => c.id === s.source!.id);
-      if (!mine && (oppCards.has(s.source.id) || oppPrev.handCount > opp.handCount)) { announced.current.add(s.source.id); push(`${opp.name} conjurou ${s.source.name ?? 'uma mágica'}`, 'cast'); }
+      if (!mine && (oppCards.has(s.source.id) || oppPrev.handCount > opp.handCount)) { announced.current.add(s.source.id); push(t('{0} conjurou {1}', opp.name, s.source.name ?? t('uma mágica')), 'cast'); }
     }
     const before = new Set(oppPrev.battlefield.map((c) => c.id));
-    for (const c of opp.battlefield) if (!before.has(c.id) && c.name && !announced.current.has(c.id)) push(c.land ? `${opp.name} jogou ${c.name}` : `${c.name} entrou no campo de ${opp.name}`, c.land ? 'land' : 'cast');
+    for (const c of opp.battlefield) if (!before.has(c.id) && c.name && !announced.current.has(c.id)) push(c.land ? t('{0} jogou {1}', opp.name, c.name) : t('{1} entrou no campo de {0}', opp.name, c.name), c.land ? 'land' : 'cast');
     const attackers = opp.battlefield.filter((c) => c.attacking && !oppPrev.battlefield.find((o) => o.id === c.id)?.attacking);
-    if (attackers.length) push(`${opp.name} atacou com ${attackers.map((c) => c.name).join(', ')}`, 'attack');
-    if (me.life < mePrev.life) push(`Você perdeu ${mePrev.life - me.life} de vida`, 'life');
+    if (attackers.length) push(t('{0} atacou com {1}', opp.name, attackers.map((c) => c.name).join(', ')), 'attack');
+    if (me.life < mePrev.life) push(t('Você perdeu {0} de vida', mePrev.life - me.life), 'life');
     if (add.length) setLines((l) => [...l, ...add].slice(-3));
   }, [state]);
   useEffect(() => { if (!lines.length) return; const t = setTimeout(() => setLines((l) => l.slice(1)), 4200); return () => clearTimeout(t); }, [lines]);

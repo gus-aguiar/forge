@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import type { DeckInfo, Session } from './types';
 import { Game } from './Game';
+import { lang, setLang, t } from './i18n';
 import { MotionConfig } from 'motion/react';
 
 const KEY = 'forge.session';
@@ -36,7 +37,7 @@ function Home({ onSession }: { onSession: (s: Session) => void }) {
   useEffect(() => { fetch('/api/decks').then((r) => r.json()).then(setDecks).catch(() => {}); }, []);
   const pick = (id: string) => { setDeck(id); store.set(DECK, id); };
   const go = async (fn: () => Promise<any>, mode?: 'ai' | 'friend') => {
-    if (!name.trim()) { setErr('Coloque seu nome'); return; }
+    if (!name.trim()) { setErr(t('Coloque seu nome')); return; }
     store.set(NAME, name.trim());
     setBusy(true); setErr('');
     try { const r = await fn(); onSession({ code: r.code, token: r.token, seat: r.seat, mode: r.mode ?? mode, name: name.trim(), deck }); }
@@ -44,34 +45,34 @@ function Home({ onSession }: { onSession: (s: Session) => void }) {
   };
   return (
     <main className="home">
-      <div className="brand"><img src="/icon.svg" alt="" width={56} height={56} /><h1>Forge</h1></div>
-      <p className="tag">{joinCode ? <>Você foi chamado para a sala <b>{joinCode}</b></> : 'Partida 1×1 no celular. Sem conta: só seu nome.'}</p>
+      <div className="brand"><img src="/icon.svg" alt="" width={56} height={56} /><h1>Forge</h1><button className="btn ghost lang" onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')} aria-label="Language">{lang === 'pt' ? 'EN' : 'PT'}</button></div>
+      <p className="tag">{joinCode ? <>{t('Você foi chamado para a sala ')}<b>{joinCode}</b></> : t('Partida 1×1 no celular. Sem conta: só seu nome.')}</p>
       <label className="field">
-        <span>Seu nome</span>
-        <input autoFocus value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Gus" enterKeyHint="go" />
+        <span>{t('Seu nome')}</span>
+        <input autoFocus value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder={t('Ex.: Gus')} enterKeyHint="go" />
       </label>
       {decks.length > 0 && (
         <fieldset className="decks">
-          <legend>Seu deck</legend>
+          <legend>{t('Seu deck')}</legend>
           <div className="deck-row" role="radiogroup">
             {decks.map((d) => (
               <button key={d.id} role="radio" aria-checked={deck === d.id} className={`deck-chip c-${d.color} ${deck === d.id ? 'on' : ''}`} onClick={() => pick(d.id)}>
-                <b>{d.name}</b><small>{d.pitch}</small>
+                <b>{t(d.name)}</b><small>{t(d.pitch)}</small>
               </button>
             ))}
           </div>
         </fieldset>
       )}
       {joinCode ? (
-        <button className="btn primary big" disabled={busy} onClick={() => go(() => post(`/api/rooms/${joinCode}/join`, { name, deck }))}>Entrar na partida</button>
+        <button className="btn primary big" disabled={busy} onClick={() => go(() => post(`/api/rooms/${joinCode}/join`, { name, deck }))}>{t('Entrar na partida')}</button>
       ) : (
         <>
-          <button className="btn primary big" disabled={busy} onClick={() => go(() => post('/api/rooms', { name, mode: 'ai', deck }), 'ai')}>Jogar contra a IA</button>
-          <button className="btn big" disabled={busy} onClick={() => go(() => post('/api/rooms', { name, mode: 'friend', deck }), 'friend')}>Chamar um amigo (link)</button>
+          <button className="btn primary big" disabled={busy} onClick={() => go(() => post('/api/rooms', { name, mode: 'ai', deck }), 'ai')}>{t('Jogar contra a IA')}</button>
+          <button className="btn big" disabled={busy} onClick={() => go(() => post('/api/rooms', { name, mode: 'friend', deck }), 'friend')}>{t('Chamar um amigo (link)')}</button>
         </>
       )}
       {err && <p className="err" role="alert">{err}</p>}
-      <p className="fine">A IA joga com outro deck sorteado. Motor de regras: Forge (open source).</p>
+      <p className="fine">{t('A IA joga com outro deck sorteado. Motor de regras: Forge (open source).')}</p>
     </main>
   );
 }
