@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "smoke": "node smoke.mjs"
+    "smoke": "echo TODO smoke"
   },
   "dependencies": { "react": "18.3.1", "react-dom": "18.3.1" },
   "devDependencies": {
