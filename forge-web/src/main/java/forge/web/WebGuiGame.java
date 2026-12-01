@@ -351,7 +351,20 @@ public final class WebGuiGame extends AbstractGuiGame {
     }
 
     @Override public <T> OrderResult<T> order(String title, String top, int remainingObjectsMin, int remainingObjectsMax, List<T> sourceChoices, List<T> destChoices, CardView referenceCard, boolean sideboardingMode, boolean showRememberCheckbox) {
-        return new OrderResult<>(new ArrayList<>(sourceChoices), false);
+        // Sequential picks build the order (first pick = first/top). Used for simultaneous triggers,
+        // top-of-library ordering, etc. Partial ordering (remainingObjects*) keeps the old pass-through.
+        if (sourceChoices == null || sourceChoices.size() < 2 || remainingObjectsMax > 0) return new OrderResult<>(new ArrayList<>(sourceChoices), false);
+        List<T> left = new ArrayList<>(sourceChoices);
+        List<T> picked = new ArrayList<>();
+        String head = (title == null ? "Ordene" : title) + (top == null || top.isEmpty() ? "" : " — " + top);
+        while (left.size() > 1) {
+            List<T> r = pick("choose", head + " (" + (picked.size() + 1) + "º)", left, 1, 1, null);
+            if (r.isEmpty()) break;
+            picked.add(r.get(0));
+            left.remove(r.get(0));
+        }
+        picked.addAll(left);
+        return new OrderResult<>(picked, false);
     }
 
     @Override public <T> List<T> insertInList(String title, T newItem, List<T> oldItems) {
