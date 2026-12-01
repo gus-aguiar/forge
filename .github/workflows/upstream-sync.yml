@@ -26,13 +26,23 @@ jobs:
         run: |
           mvn -B -q -pl forge-gui-desktop -am -DskipTests package
           mvn -B -q -pl forge-web -am -DskipTests package
-          cd forge-web-client && npm ci && npm run build  # TODO: smoke do slice (Playwright vs IA) quando smoke.mjs existir
+          cd forge-web-client && npm ci && npm run build
+      - name: Smoke do slice web (partida vs IA, 390px, Playwright)
+        id: smoke
+        if: steps.merge.outputs.ok == '1'
+        run: |
+          (cd forge-gui && nohup java -jar ../forge-web/target/forge-web.jar > /tmp/forge-web.log 2>&1 &)
+          (cd forge-web-client && nohup npx vite preview --port 4173 > /tmp/preview.log 2>&1 &)
+          for i in $(seq 1 60); do curl -fs localhost:8090/api/health && break; sleep 3; done
+          cd forge-web-client && npx playwright install --with-deps chromium > /dev/null
+          ok=0; for t in 1 2 3; do if node smoke.mjs http://localhost:4173 --throttle 1 | tee /tmp/smoke.log; then grep -q "\[smoke\] OK" /tmp/smoke.log && { ok=1; break; }; fi; done
+          [ $ok = 1 ] || { tail -50 /tmp/forge-web.log; exit 1; }
       - name: Fast-forward gus/main
         if: steps.merge.outputs.ok == '1' && success()
         run: git push origin HEAD:gus/main
       - name: Deploy
         if: steps.merge.outputs.ok == '1' && success() && vars.DEPLOY_ENABLED == 'true'
-        env: { SSH_KEY: "${{ secrets.VPS_SSH_KEY }}", VPS_HOST: "${{ secrets.VPS_HOST }}" }
+        env: { SSH_KEY: "${{ secrets.VPS_SSH_KEY }}", VPS_HOST: "${{ secrets.VPS_HOST }}", VPS_KNOWN_HOSTS: "${{ secrets.VPS_KNOWN_HOSTS }}" }
         run: ./deploy/deploy-vps.sh
       - name: Report failure (no deploy)
         if: failure() || steps.merge.outputs.ok == '0'

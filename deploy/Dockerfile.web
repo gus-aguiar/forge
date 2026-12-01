@@ -1,0 +1,11 @@
+FROM eclipse-temurin:17-jre-jammy
+RUN useradd -m -u 1000 forge && apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+COPY --chown=forge:forge res /opt/forge-web/res
+COPY --chown=forge:forge public /opt/forge-web/public
+COPY --chown=forge:forge forge-web.jar /opt/forge-web/forge-web.jar
+WORKDIR /opt/forge-web
+USER forge
+ENV HOME=/home/forge
+EXPOSE 8090 8091
+HEALTHCHECK --interval=10s --start-period=90s CMD curl -fs http://localhost:8090/api/health || exit 1
+CMD ["java","-Xmx640m","-XX:+UseSerialGC","-Dforge.static=/opt/forge-web/public","-jar","forge-web.jar"]
