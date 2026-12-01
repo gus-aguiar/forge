@@ -59,15 +59,26 @@ public final class WebServer {
 
     static final class Room {
         final String code, mode;
+        /** Total players at the table (humans + AI). 2 for ai/friend, 2..4 for commander. */
+        final int capacity;
         final List<Seat> seats = new ArrayList<>();
         volatile boolean started;
         final long created = System.currentTimeMillis();
-        Room(String code, String mode) { this.code = code; this.mode = mode; }
+        Room(String code, String mode) { this(code, mode, 2); }
+        Room(String code, String mode, int capacity) { this.code = code; this.mode = mode; this.capacity = mode.equals("commander") ? Math.max(2, Math.min(4, capacity)) : 2; }
 
-        synchronized void maybeStart() {
+        boolean commander() { return mode.equals("commander"); }
+        boolean joinable() { return !started && !mode.equals("ai") && seats.size() < capacity; }
+
+        synchronized void maybeStart() { start(false); }
+
+        /** Commander: starts when every seat is human, or when the host forces it (empty seats become AI). */
+        synchronized void start(boolean force) {
             if (started) return;
-            if (mode.equals("ai") ? seats.size() < 1 : seats.size() < 2) return;
+            if (commander()) { if (!force && seats.size() < capacity) return; }
+            else if (mode.equals("ai") ? seats.size() < 1 : seats.size() < 2) return;
             started = true;
+            if (commander()) { startCommander(); broadcastLobby(); return; }
             List<RegisteredPlayer> players = new ArrayList<>();
             Map<RegisteredPlayer, IGuiGame> guis = new HashMap<>();
             for (int i = 0; i < seats.size(); i++) {
@@ -91,10 +102,33 @@ public final class WebServer {
             }, "room-" + code).start();
         }
 
+        /** Upstream Commander: 40 life, command zone, commander damage and tax come from GameType.Commander. */
+        private void startCommander() {
+            List<RegisteredPlayer> players = new ArrayList<>();
+            Map<RegisteredPlayer, IGuiGame> guis = new HashMap<>();
+            for (Seat s : seats) {
+                RegisteredPlayer rp = RegisteredPlayer.forCommander(Decks.commander());
+                rp.setPlayer(new LobbyPlayerHuman(s.name));
+                players.add(rp);
+                guis.put(rp, s.gui);
+            }
+            for (int i = seats.size(); i < capacity; i++) {
+                RegisteredPlayer ai = RegisteredPlayer.forCommander(Decks.commander());
+                ai.setPlayer(GamePlayerUtil.createAiPlayer("Forge AI " + (i - seats.size() + 1), i));
+                players.add(ai);
+            }
+            GameRules rules = new GameRules(GameType.Commander);
+            rules.setGamesPerMatch(1);
+            new Thread(() -> {
+                try { new HostedMatch().startMatch(rules, EnumSet.of(GameType.Commander), players, guis, null); }
+                catch (Throwable t) { t.printStackTrace(); }
+            }, "room-" + code).start();
+        }
+
         Map<String, Object> lobby() {
             List<String> names = new ArrayList<>();
             for (Seat s : seats) names.add(s.name);
-            return Map.of("t", "lobby", "code", code, "mode", mode, "players", names, "started", started);
+            return Map.of("t", "lobby", "code", code, "mode", mode, "players", names, "started", started, "capacity", capacity);
         }
         void broadcastLobby() { for (Seat s : seats) s.send(lobby()); }
     }
@@ -161,22 +195,24 @@ public final class WebServer {
                 Map<String, Object> b = body(ex);
                 if (parts.length == 3) {
                     if (ROOMS.size() > 50) { json(ex, 503, Map.of("error", "server busy")); return; }
-                    String mode = "friend".equals(b.get("mode")) ? "friend" : "ai";
-                    Room r = new Room(newCode(), mode);
+                    String mode = "friend".equals(b.get("mode")) ? "friend" : "commander".equals(b.get("mode")) ? "commander" : "ai";
+                    int cap = b.get("players") instanceof Number n ? n.intValue() : 4;
+                    Room r = new Room(newCode(), mode, cap);
                     Seat s = new Seat(cleanName(b.get("name")));
                     s.deck = Decks.validId(b.get("deck"));
                     r.seats.add(s);
                     ROOMS.put(r.code, r);
-                    json(ex, 200, Map.of("code", r.code, "seat", 0, "token", s.token, "mode", mode));
+                    json(ex, 200, Map.of("code", r.code, "seat", 0, "token", s.token, "mode", mode, "capacity", r.capacity));
                 } else if (parts.length == 5 && parts[4].equals("join")) {
                     Room r = ROOMS.get(parts[3].toUpperCase());
                     if (r == null) { json(ex, 404, Map.of("error", "Sala não encontrada")); return; }
                     synchronized (r) {
-                        if (r.started || r.mode.equals("ai") || r.seats.size() >= 2) { json(ex, 409, Map.of("error", "Sala cheia")); return; }
+                        if (!r.joinable()) { json(ex, 409, Map.of("error", "Sala cheia")); return; }
                         Seat s = new Seat(cleanName(b.get("name")));
                         s.deck = Decks.validId(b.get("deck"));
                         r.seats.add(s);
-                        json(ex, 200, Map.of("code", r.code, "seat", r.seats.size() - 1, "token", s.token, "mode", r.mode));
+                        json(ex, 200, Map.of("code", r.code, "seat", r.seats.size() - 1, "token", s.token, "mode", r.mode, "capacity", r.capacity));
+                        r.broadcastLobby();
                     }
                 } else json(ex, 404, Map.of("error", "not found"));
             } catch (Exception e) { e.printStackTrace(); json(ex, 400, Map.of("error", "bad request")); }
@@ -212,6 +248,8 @@ public final class WebServer {
                 Seat seat = (Seat) a[1];
                 try {
                     @SuppressWarnings("unchecked") Map<String, Object> m = JSON.readValue(message, Map.class);
+                    Room room = (Room) a[0];
+                    if ("start".equals(m.get("t"))) { if (room.seats.get(0) == seat) room.start(true); return; }
                     if ("answer".equals(m.get("t"))) seat.gui.onClientMessage(m); // never via EDT: the asker may hold it
                     else HeadlessGuiBase.EDT.execute(() -> { try { seat.gui.onClientMessage(m); } catch (Throwable t) { t.printStackTrace(); } });
                 } catch (Exception e) { e.printStackTrace(); }

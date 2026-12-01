@@ -44,6 +44,11 @@ final class Decks {
         return ids.get(new java.util.Random().nextInt(ids.size()));
     }
 
+    /** A random upstream-generated Commander deck (legal commander + 99), limited to cards the AI can play. */
+    static Deck commander() {
+        return forge.deck.DeckgenUtil.generateCommanderDeck(true, forge.game.GameType.Commander);
+    }
+
     static Deck blue() {
         return build("Céu Azul", 17, "Island", 7, "Coral Merfolk", 7, "Wind Drake", 3, "Air Elemental", 4, "Unsummon", 4, "Divination", 4, "Cancel");
     }

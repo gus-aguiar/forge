@@ -4,6 +4,7 @@ import { AnimatePresence, LayoutGroup, motion as motionChip } from 'motion/react
 import { BoardCard, HandFan, LandGroup, Life, StackSpot } from './anim';
 import { pt, t } from './i18n';
 import { Feed, useOpponentFeed } from './feed';
+import { OpponentsBar, Tables } from './multi';
 
 const PHASES: Record<string, string> = {
   UNTAP: 'Desvirar', UPKEEP: 'Manutenção', DRAW: 'Compra', MAIN1: 'Principal 1', COMBAT_BEGIN: 'Início do combate',
@@ -177,24 +178,28 @@ function PromptSheet({ p, cardsById, onAnswer }: { p: Prompt; cardsById: Map<num
   );
 }
 
-function WaitingRoom({ session, lobby, onLeave }: { session: Session; lobby: Lobby | null; onLeave: () => void }) {
+function WaitingRoom({ session, lobby, onLeave, onStart }: { session: Session; lobby: Lobby | null; onLeave: () => void; onStart: () => void }) {
   const link = `${location.origin}/r/${session.code}`;
   const [copied, setCopied] = useState(false);
   const share = async () => {
     try { if (navigator.share) { await navigator.share({ title: 'Forge', text: t('{0} te chamou para uma partida', session.name), url: link }); return; } } catch { /* cancelled */ }
     try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* ignore */ }
   };
-  const friend = session.mode === 'friend';
+  const cmd = session.mode === 'commander';
+  const friend = session.mode === 'friend' || cmd;
+  const cap = lobby?.capacity ?? session.capacity ?? 2;
+  const n = lobby?.players.length ?? 1;
   return (
     <main className="home">
       <h1 className="wait-title">{friend ? t('Chame seu amigo') : t('Preparando a partida…')}</h1>
       {friend && <>
-        <p className="tag">{t('Mande este link. A partida começa quando ele entrar.')}</p>
+        <p className="tag">{cmd ? t('Commander para {0}. Mande o link; lugares vazios viram IA quando você começar.', cap) : t('Mande este link. A partida começa quando ele entrar.')}</p>
         <div className="code">{session.code}</div>
         <button className="btn primary big" onClick={share}>{copied ? t('Link copiado ✓') : t('Compartilhar link')}</button>
         <p className="fine">{link}</p>
       </>}
-      <ul className="seats">{(lobby?.players ?? [session.name]).map((n, i) => <li key={i}>✓ {n}</li>)}{friend && (lobby?.players.length ?? 1) < 2 && <li className="pending">{t('aguardando…')}</li>}</ul>
+      <ul className="seats">{(lobby?.players ?? [session.name]).map((n, i) => <li key={i}>✓ {n}</li>)}{friend && Array.from({ length: Math.max(0, cap - n) }).map((_, i) => <li key={`p${i}`} className="pending">{cmd ? t('livre (IA se ninguém entrar)') : t('aguardando…')}</li>)}</ul>
+      {cmd && session.seat === 0 && !lobby?.started && <button className="btn primary big" onClick={onStart}>{t('Começar agora ({0} IA)', cap - n)}</button>}
       <button className="btn ghost" onClick={onLeave}>{t('Sair')}</button>
     </main>
   );
@@ -228,16 +233,18 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
 
   const cardsById = useMemo(() => {
     const m = new Map<number, Card>();
-    state?.players.forEach((p) => [...p.hand, ...p.battlefield, ...p.graveyard, ...p.exile].forEach((c) => m.set(c.id, c)));
+    state?.players.forEach((p) => [...p.hand, ...p.battlefield, ...p.graveyard, ...p.exile, ...(p.command ?? [])].forEach((c) => m.set(c.id, c)));
     state?.stack.forEach((s) => s.source && m.set(s.source.id, s.source));
     return m;
   }, [state]);
 
   if (fatal) return <main className="home"><p className="tag">{fatal}</p><button className="btn primary big" onClick={onLeave}>{t('Voltar')}</button></main>;
-  if (!state || state.me == null || state.players.length === 0) return <WaitingRoom session={session} lobby={lobby} onLeave={onLeave} />;
+  if (!state || state.me == null || state.players.length === 0) return <WaitingRoom session={session} lobby={lobby} onLeave={onLeave} onStart={() => send({ t: 'start' })} />;
 
   const me = state.players.find((p) => p.id === state.me)!;
   const opp = state.players.find((p) => p.id !== state.me)!;
+  const multi = state.players.length > 2 || (me.commanders?.length ?? 0) > 0;
+  const opps = state.players.filter((p) => p.id !== state.me);
   const act = (c: Card) => { send({ t: 'card', id: c.id }); };
   const myTurn = state.activePlayer === me.id;
   const onBoard = new Set(state.players.flatMap((p) => [...p.hand, ...p.battlefield].map((c) => c.id)));
@@ -245,9 +252,15 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
   const top = state.stack[0];
 
   return (
-    <LayoutGroup><div className={`game ${myTurn ? 'my-turn' : 'their-turn'}`}
+    <LayoutGroup><div className={`game ${multi ? 'multi' : ''} ${myTurn ? 'my-turn' : 'their-turn'}`}
       onMouseOver={wide ? (e) => { const el = (e.target as HTMLElement).closest('[data-card-id]'); setHover(el ? Number(el.getAttribute('data-card-id')) : null); } : undefined}
       onMouseLeave={wide ? () => setHover(null) : undefined}>
+      {multi ? (
+        <header className="top multi-top">
+          <OpponentsBar me={me} opps={opps} state={state} onPick={(p) => { if (p.selectable) send({ t: 'player', id: p.id }); else document.getElementById(`table-${p.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' }); }} />
+          <button className="icon" aria-label="Menu" onClick={() => setMenu(true)}>⋯</button>
+        </header>
+      ) : <>
       <header className="top">
         <PlayerBar p={opp} active={!myTurn} priority={state.priorityPlayer === opp.id} onSelect={() => send({ t: 'player', id: opp.id })} />
         <button className="icon" aria-label="Menu" onClick={() => setMenu(true)}>⋯</button>
@@ -256,15 +269,18 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
 
       <Feed lines={feed} />
       <Battlefield p={opp} mine={false} onAct={act} onInspect={setInspect} />
+      </>}
 
       <div className="midline">
         <button className={`ap-chip ${state.autopilot?.on === false ? 'off' : ''}`} onClick={() => setStopsOpen(true)} aria-label={t('Piloto automático e paradas')}>{state.autopilot?.on === false ? 'AP off' : 'AP'}</button>
-        <span className="turn">T{state.turn} · {myTurn ? t('Seu turno') : t('Turno de {0}', opp.name)}</span>
+        <span className="turn">T{state.turn} · {myTurn ? t('Seu turno') : t('Turno de {0}', state.players.find((p) => p.id === state.activePlayer)?.name ?? opp.name)}</span>
         <ol className="phases">{PHASE_STRIP.map((ph) => <li key={ph} className={state.phase === ph || (ph === 'COMBAT_DAMAGE' && state.phase?.includes('DAMAGE')) ? 'now' : ''}>{t(PHASE_SHORT[ph])}</li>)}</ol>
         <AnimatePresence>{state.stack.length > 0 && <motionChip.button key="chip" className="stack-chip" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} onClick={() => setStackOpen(true)}>Pilha {state.stack.length}</motionChip.button>}</AnimatePresence>
       </div>
 
-      <Battlefield p={me} mine hot={hot} onAct={act} onInspect={setInspect} />
+      {multi
+        ? <Tables me={me} opps={opps} state={state} hot={hot} Face={CardFace} renderField={(p, mine) => <Battlefield p={p} mine={mine} hot={mine && hot} onAct={act} onInspect={setInspect} />} onAct={act} onInspect={setInspect} />
+        : <Battlefield p={me} mine hot={hot} onAct={act} onInspect={setInspect} />}
 
       <PlayerBar p={me} active={myTurn} priority={state.priorityPlayer === me.id} onSelect={() => send({ t: 'player', id: me.id })} />
 
@@ -280,7 +296,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
           {state.prompt.cancel && <button className="btn big" onClick={() => send({ t: 'cancel' })}>{label(state.prompt.cancel)}</button>}
           {state.prompt.ok && <button className="btn primary big" onClick={() => send({ t: 'ok' })}>{label(state.prompt.ok)}</button>}
           {state.prompt.text.startsWith('Priority') && <button className="btn big pass-turn" onClick={() => send({ t: 'passTurn' })} title={t('Passar até o fim do turno')}>⏭</button>}
-          {!state.prompt.ok && !state.prompt.cancel && <span className="waiting">{conn === 'open' ? t('Aguardando {0}…', opp.name) : t('Reconectando…')}</span>}
+          {!state.prompt.ok && !state.prompt.cancel && <span className="waiting">{conn === 'open' ? t('Aguardando {0}…', state.players.find((p) => p.id === state.priorityPlayer)?.name ?? opp.name) : t('Reconectando…')}</span>}
         </div>
       </footer>
 
@@ -341,7 +357,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
         <div className="sheet-wrap">
           <div className="sheet over">
             <h2>{state.winner === me.name ? t('Vitória!') : state.winner ? t('{0} venceu', state.winner) : t('Fim de jogo')}</h2>
-            <button className="btn primary big" onClick={onRematch}>{session.mode === 'ai' ? t('Revanche') : t('Nova sala com link')}</button>
+            <button className="btn primary big" onClick={onRematch}>{session.mode === 'ai' ? t('Revanche') : session.mode === 'commander' ? t('Nova mesa Commander') : t('Nova sala com link')}</button>
             <button className="btn big" onClick={onLeave}>{t('Voltar ao início')}</button>
           </div>
         </div>
