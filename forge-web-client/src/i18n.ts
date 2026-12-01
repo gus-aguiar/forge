@@ -5,7 +5,6 @@ const RULES: [RegExp, string | ((...m: string[]) => string)][] = [
   [/^(.+), you have lost the coin toss\./s, (_, n) => `${n}, você perdeu no cara ou coroa.`],
   [/^(.+) is going first\.\s*(.+), you are going (\d+)(?:st|nd|rd|th)\.\s*Do you want to keep your hand\?/s, (_, a, __, n) => `${a} começa. Você joga em ${n}º lugar. Manter esta mão?`],
   [/^(.+) is going first\.\s*(.+), you are going (\d+)(?:st|nd|rd|th)\./s, (_, a, __, n) => `${a} começa. Você joga em ${n}º lugar.`],
-  [/^(.+) is going first\.\s*(.+), you are going 2nd\.\s*Do you want to keep your hand\?/s, (_, a) => `${a} começa. Você joga em segundo. Manter esta mão?`],
   [/^(.+), you are going first!\s*Do you want to keep your hand\?/s, () => 'Você começa! Manter esta mão?'],
   [/Do you want to keep your hand\?/, 'Manter esta mão?'],
   [/^Waiting for (.+?)\.\.\.( \((.+)\))?$/s, (_, n, __, t) => `Aguardando ${n}…${t ? ` (${t})` : ''}`],

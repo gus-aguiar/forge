@@ -23,4 +23,6 @@ test('priority highlights are not targets', () => {
 test('engine "Card (id) - Card" prefix is cleaned', () => {
   assert.equal(tidy("Gryff's Boon (28) - Gryff's Boon Escolha uma criatura alvo"), "Gryff's Boon: Escolha uma criatura alvo");
   assert.equal(tidy('Plain text'), 'Plain text');
+  assert.equal(tidy('Choose target for Shock (12) - Shock deals 2'), 'Choose target for Shock: deals 2');
+  assert.equal(tidy('Shock (12) - Deal 2'), 'Shock: Deal 2');
 });

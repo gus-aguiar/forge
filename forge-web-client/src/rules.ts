@@ -3,7 +3,9 @@ import type { State } from './types';
 
 /** Drops the engine's "Card Name (id) - Card Name" prefix: "Gryff's Boon (28) - Gryff's Boon Choose…" → "Gryff's Boon: Choose…". */
 export function tidy(text: string): string {
-  return text.replace(/([^\n()]+?) \(\d+\) - (?:\1)?\s*/g, '$1: ');
+  return text
+    .replace(/([^\n()]+?) \(\d+\) - \1\s*/g, '$1: ') // "X (28) - X …" anywhere in the sentence
+    .replace(/^([^\n()]+?) \(\d+\) - /gm, '$1: '); // "X (28) - …" at the start of a line
 }
 
 /** Legal targets the engine highlights on each player's side (permanents, command zone, the player itself), only while choosing. */

@@ -300,7 +300,9 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
           {state.prompt.cancel && <button className="btn big" onClick={() => send({ t: 'cancel' })}>{label(state.prompt.cancel)}</button>}
           {state.prompt.ok && <button className="btn primary big" onClick={() => send({ t: 'ok' })}>{label(state.prompt.ok)}</button>}
           {state.prompt.text.startsWith('Priority') && <button className="btn big pass-turn" onClick={() => send({ t: 'passTurn' })} title={t('Passar até o fim do turno')}>⏭</button>}
-          {!state.prompt.ok && !state.prompt.cancel && isWaiting(state) && <span className="waiting">{conn === 'open' ? t('Aguardando {0}…', state.players.find((p) => p.id === state.priorityPlayer)?.name ?? opp.name) : t('Reconectando…')}</span>}
+          {!state.prompt.ok && !state.prompt.cancel && (conn !== 'open'
+            ? <span className="waiting">{t('Reconectando…')}</span>
+            : isWaiting(state) && <span className="waiting">{t('Aguardando {0}…', state.players.find((p) => p.id === state.priorityPlayer)?.name ?? opp.name)}</span>)}
         </div>
       </footer>
 
