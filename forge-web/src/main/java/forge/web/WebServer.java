@@ -176,6 +176,8 @@ public final class WebServer {
         FModel.getPreferences().setPref(FPref.PLAYER_NAME, "Player");
         FModel.getPreferences().setPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS, "true");
         FModel.getPreferences().setPref(FPref.UI_SHOW_AUTOTAP_PREVIEW, "true");
+        // "Pass until…" yields stop when an opponent targets you or your permanents.
+        FModel.getPreferences().setPref(FPref.YIELD_INTERRUPT_ON_TARGETING, "true");
         int port = Integer.parseInt(System.getProperty("forge.port", "8090"));
         int wsPort = Integer.parseInt(System.getProperty("forge.wsPort", "8091"));
         Path staticDir = Path.of(System.getProperty("forge.static", "public")).toAbsolutePath().normalize();

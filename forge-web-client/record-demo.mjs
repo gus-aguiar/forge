@@ -24,18 +24,27 @@ log('kept hand');
 await sleep(2500);
 await page.locator('.ap-chip').click();
 await sleep(1500);
+await clickText(/Stops by phase|Paradas por fase/);
+await sleep(1200);
 await clickText(/Always stop in my combat|Sempre parar/);
-await sleep(1500);
+await sleep(1200);
 await clickText(/^(Done|Pronto)$/);
-// Let the autopilot run: answer only real decisions with the primary button (e.g. attackers/blocks OK).
-let passTurnUsed = false;
+// tap a phase in the ladder to toggle a stop
+await page.locator('.phases li button').nth(6).click();
+await sleep(1500);
+let held = false;
 for (let i = 0; i < 40; i++) {
   const turn = await page.locator('.turn').innerText().catch(() => '');
-  if (!passTurnUsed && (await page.locator('.pass-turn').count())) { log('pass-turn at', turn); await sleep(1200); await page.locator('.pass-turn').click(); passTurnUsed = true; }
+  const main = page.locator('.main-act');
+  if (!held && (await main.count())) {
+    const box = await main.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await sleep(800); await page.mouse.up();
+    await sleep(1500); await clickText(/End of this turn|Fim deste turno/); held = true; log('hold menu used at', turn);
+  }
   else if (await page.locator('.sheet .opt').count()) await page.locator('.sheet .opt').first().click();
   else if (await page.locator('footer.action .btn.primary').count()) await page.locator('footer.action .btn.primary').first().click();
   await sleep(900);
-  if (/T[4-9]/.test(turn)) break;
+  if (/T[3-9]/.test(turn)) break;
 }
 log('autopilot part done', await page.locator('.turn').innerText().catch(() => ''));
 await page.screenshot({ path: `${out}/autopilot.png` });

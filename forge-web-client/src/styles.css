@@ -301,3 +301,10 @@ table.stops td:first-child { text-align: left; }
   .action .buttons { justify-content: flex-end; }
   .action .buttons .btn.big { flex: 1; min-width: 0; }
 }
+
+/* contextual action + tappable phase stops */
+.main-act { display: grid; justify-items: center; line-height: 1.1; }
+.main-act small { font-size: 10px; font-weight: 500; opacity: .75; }
+.phases li button { all: unset; cursor: pointer; padding: 2px 4px; border-radius: 6px; min-height: 24px; display: inline-flex; align-items: center; }
+.phases li button.stop { box-shadow: inset 0 -3px 0 #ff6b6b; color: #ffb4b4; }
+.phases li button:focus-visible { outline: 2px solid #c9a7ff; }

@@ -49,6 +49,8 @@ public final class WebGuiGame extends AbstractGuiGame {
     private CompletableFuture<List<Integer>> openAnswer;
 
     final Autopilot autopilot = new Autopilot();
+    /** "who|what" when the autopilot stopped because an opponent targeted this seat; shown as "Stopped: X targeted you". */
+    private volatile String stopReason;
     private volatile ScheduledFuture<?> pendingAuto;
     /** Priority windows passed by the autopilot (exposed for tests and the client counter). */
     final java.util.concurrent.atomic.AtomicInteger autoPassed = new java.util.concurrent.atomic.AtomicInteger();
@@ -75,6 +77,9 @@ public final class WebGuiGame extends AbstractGuiGame {
             }
             case "concede" -> { if (ctl != null) ctl.concede(); }
             case "stops" -> { autopilot.configure(m.get("on"), m.get("my"), m.get("opp")); scheduleAutopilot(); }
+            case "passUntil" -> {
+                if (ctl instanceof forge.player.PlayerControllerHuman pch) passUntil(pch, String.valueOf(m.get("until")));
+            }
             case "passTurn" -> {
                 // Engine-native "yield until end of turn"; it still stops for any decision (blockers, targets...).
                 if (ctl instanceof forge.player.PlayerControllerHuman pch) {
@@ -168,7 +173,13 @@ public final class WebGuiGame extends AbstractGuiGame {
             stack.add(sj);
         }
         s.put("stack", stack);
-        s.put("autopilot", autopilot.toJson());
+        Map<String, Object> ap = autopilot.toJson();
+        if (getGameController() instanceof forge.player.PlayerControllerHuman pch) {
+            var yc = pch.getYieldController();
+            ap.put("until", yc.getAutoPassUntilMarker() != null ? "myturn" : yc.autoPassUntilEndOfTurn() ? "eot" : null);
+        }
+        if (stopReason != null) ap.put("stopReason", stopReason);
+        s.put("autopilot", ap);
         Map<String, Object> prompt = new LinkedHashMap<>();
         prompt.put("text", promptText);
         prompt.put("ok", btn1On ? btn1 : null);
@@ -253,6 +264,35 @@ public final class WebGuiGame extends AbstractGuiGame {
     }
 
     // ---------------------------------------------------------------- autopilot
+    /** Hold-menu "pass until…": eot (end of this turn), myturn (my next upkeep), stop (next stop/legal play), off (full control). */
+    private void passUntil(forge.player.PlayerControllerHuman pch, String until) {
+        GameView gv = getGameView();
+        PlayerView me = getCurrentPlayer();
+        var yc = pch.getYieldController();
+        switch (until) {
+            case "eot" -> pch.autoPassUntilEndOfTurn();
+            case "myturn" -> {
+                if (gv == null || me == null) return;
+                yc.setMarker(me, forge.game.phase.PhaseType.UPKEEP, forge.gamemodes.match.YieldController.isPriorityAtOrPastMarker(gv, me, forge.game.phase.PhaseType.UPKEEP));
+            }
+            case "off" -> { yc.clearEndOfTurnYieldAndDispatch(); yc.clearMarker(); autopilot.enabled = false; scheduleSnapshot(); return; }
+            default -> { }
+        }
+        autopilot.enabled = true;
+        if (pch.getInputProxy().getInput() instanceof forge.gamemodes.match.input.InputPassPriority ipp) ipp.passPriority();
+        scheduleSnapshot();
+    }
+
+    /** True when the top of the stack is an opponent's object that targets {@code me} or a card {@code me} controls. */
+    static boolean targetsMe(StackItemView top, PlayerView me) {
+        if (top == null || me == null) return false;
+        PlayerView by = top.getActivatingPlayer();
+        if (by != null && by.getId() == me.getId()) return false;
+        if (top.getTargetPlayers() != null) for (PlayerView p : top.getTargetPlayers()) if (p.getId() == me.getId()) return true;
+        if (top.getTargetCards() != null) for (CardView c : top.getTargetCards()) if (c.getController() != null && c.getController().getId() == me.getId()) return true;
+        return false;
+    }
+
     private void scheduleAutopilot() {
         ScheduledFuture<?> p = pendingAuto;
         if (p != null) p.cancel(false);
@@ -274,7 +314,15 @@ public final class WebGuiGame extends AbstractGuiGame {
         String phase = gv.getPhase() == null ? null : gv.getPhase().name();
         boolean hasActions;
         try { hasActions = me.hasAvailableActions(); } catch (NullPointerException e) { hasActions = true; } // not scanned yet: stop
-        if (autopilot.shouldPass(hasActions, myTurn, phase)) {
+        boolean targeted = targetsMe(gv.peekStack(), me);
+        if (targeted) {
+            StackItemView top = gv.peekStack();
+            String by = top.getActivatingPlayer() == null ? "?" : top.getActivatingPlayer().getName();
+            String what = top.getSourceCard() == null ? top.getText() : top.getSourceCard().getName();
+            stopReason = by + "|" + what;
+            scheduleSnapshot();
+        } else stopReason = null;
+        if (autopilot.shouldPass(hasActions, myTurn, phase, targeted)) {
             autoPassed.incrementAndGet();
             ipp.passPriority();
         }

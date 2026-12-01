@@ -18,8 +18,11 @@ final class Autopilot {
     private final Set<String> myStops = Collections.synchronizedSet(new HashSet<>());
     private final Set<String> oppStops = Collections.synchronizedSet(new HashSet<>());
 
-    boolean shouldPass(boolean hasActions, boolean myTurn, String phase) {
-        if (!enabled || hasActions) return false;
+    boolean shouldPass(boolean hasActions, boolean myTurn, String phase) { return shouldPass(hasActions, myTurn, phase, false); }
+
+    /** {@code targeted}: an opponent's object on top of the stack targets this player or something they control (forced stop). */
+    boolean shouldPass(boolean hasActions, boolean myTurn, String phase, boolean targeted) {
+        if (!enabled || hasActions || targeted) return false;
         if (phase != null && (myTurn ? myStops : oppStops).contains(phase)) return false;
         return true;
     }
