@@ -123,8 +123,8 @@ if (await drag('.hcard.can:has(img[alt="Raging Goblin"])', 'drag creature')) {
   log('life:', (await page.locator('.life').allInnerTexts()).join(' vs '));
 }
 // Accessibility path: a plain tap still opens the card sheet with a 'Jogar' action.
-const first = page.locator('.hcard').first();
-if (await first.count()) { await first.click(); await page.waitForTimeout(500); log('tap opens sheet:', await page.locator('.sheet').count() > 0); await page.getByRole('button', { name: 'Fechar' }).click().catch(() => {}); }
+const first = page.locator('.hcard').nth(1);
+if (await first.count()) { const fb = await first.boundingBox(); await page.mouse.click(fb.x + fb.width / 2, fb.y + 20); await page.waitForTimeout(500); log('tap opens sheet:', await page.locator('.sheet').count() > 0); await page.getByRole('button', { name: 'Fechar' }).click().catch(() => {}); }
 if (throttle > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 await page.screenshot({ path: (videoDir || '.') + '/smoke-final.png' });
 await ctx.close();
