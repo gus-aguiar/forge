@@ -30,6 +30,15 @@ function detect(): Lang {
 export let lang: Lang = detect();
 export function setLang(l: Lang) { lang = l; try { localStorage.setItem(KEY, l); } catch { /* ignore */ } location.reload(); }
 const EN: Record<string, string> = {
+ "Piloto automático": "Autopilot",
+ "Piloto automático e paradas": "Autopilot and stops",
+ "Passar sozinho quando não houver jogada possível": "Pass automatically when there is no legal play",
+ "Paradas: o jogo sempre para nestas fases, mesmo sem jogada.": "Stops: the game always stops in these phases, even with no play.",
+ "Meu turno": "My turn",
+ "Oponentes": "Opponents",
+ "Sempre parar no meu combate": "Always stop in my combat",
+ "Pronto": "Done",
+ "Passar até o fim do turno": "Pass until end of turn",
  "aguardando…": "waiting…",
  "A IA joga com outro deck sorteado. Motor de regras: Forge (open source).": "The AI plays a different random deck. Rules engine: Forge (open source).",
  "Chamar um amigo (link)": "Invite a friend (link)",
