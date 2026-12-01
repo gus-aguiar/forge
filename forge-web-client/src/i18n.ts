@@ -1,7 +1,10 @@
+import { tidy } from './rules';
 // Translates the engine's most common English prompts to pt-BR. Unknown text passes through unchanged.
 const RULES: [RegExp, string | ((...m: string[]) => string)][] = [
   [/^(.+), you have won the coin toss\.\s*Would you like to play or draw\?/s, (_, n) => `${n}, você ganhou no cara ou coroa. Quer jogar primeiro ou comprar?`],
   [/^(.+), you have lost the coin toss\./s, (_, n) => `${n}, você perdeu no cara ou coroa.`],
+  [/^(.+) is going first\.\s*(.+), you are going (\d+)(?:st|nd|rd|th)\.\s*Do you want to keep your hand\?/s, (_, a, __, n) => `${a} começa. Você joga em ${n}º lugar. Manter esta mão?`],
+  [/^(.+) is going first\.\s*(.+), you are going (\d+)(?:st|nd|rd|th)\./s, (_, a, __, n) => `${a} começa. Você joga em ${n}º lugar.`],
   [/^(.+) is going first\.\s*(.+), you are going 2nd\.\s*Do you want to keep your hand\?/s, (_, a) => `${a} começa. Você joga em segundo. Manter esta mão?`],
   [/^(.+), you are going first!\s*Do you want to keep your hand\?/s, () => 'Você começa! Manter esta mão?'],
   [/Do you want to keep your hand\?/, 'Manter esta mão?'],
@@ -30,6 +33,11 @@ function detect(): Lang {
 export let lang: Lang = detect();
 export function setLang(l: Lang) { lang = l; try { localStorage.setItem(KEY, l); } catch { /* ignore */ } location.reload(); }
 const EN: Record<string, string> = {
+ "{0} alvos aqui": "{0} targets here",
+ "Mesas": "Tables",
+ "Eu": "Me",
+ "🎯 {0} alvo(s) em outras mesas: toque no 🎯 acima": "🎯 {0} target(s) on other tables: tap a 🎯 above",
+ "{0} atacou {2} com {1}": "{0} attacked {2} with {1}",
  "Jogadores": "Players",
  "{0} jogadores": "{0} players",
  "Criar mesa Commander": "Create Commander table",
@@ -152,8 +160,8 @@ export function t(key: string, ...args: (string | number)[]): string {
 }
 
 export function pt(text: string): string {
-  if (lang === 'en') return text;
-  let out = text;
+  if (lang === 'en') return tidy(text);
+  let out = tidy(text);
   for (const [re, rep] of RULES) out = out.replace(re, rep as never);
   return out;
 }

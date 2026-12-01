@@ -4,7 +4,7 @@ import { AnimatePresence, LayoutGroup, motion as motionChip } from 'motion/react
 import { BoardCard, HandFan, LandGroup, Life, StackSpot } from './anim';
 import { pt, t } from './i18n';
 import { Feed, useOpponentFeed } from './feed';
-import { OpponentsBar, Tables } from './multi';
+import { OpponentsBar, Tables, targetCounts } from './multi';
 
 const PHASES: Record<string, string> = {
   UNTAP: 'Desvirar', UPKEEP: 'Manutenção', DRAW: 'Compra', MAIN1: 'Principal 1', COMBAT_BEGIN: 'Início do combate',
@@ -245,6 +245,8 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
   const opp = state.players.find((p) => p.id !== state.me)!;
   const multi = state.players.length > 2 || (me.commanders?.length ?? 0) > 0;
   const opps = state.players.filter((p) => p.id !== state.me);
+  const targets = targetCounts(state);
+  const elsewhere = [...targets.entries()].filter(([id]) => id !== me.id).reduce((a, [, n]) => a + n, 0);
   const act = (c: Card) => { send({ t: 'card', id: c.id }); };
   const myTurn = state.activePlayer === me.id;
   const onBoard = new Set(state.players.flatMap((p) => [...p.hand, ...p.battlefield].map((c) => c.id)));
@@ -257,8 +259,9 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
       onMouseLeave={wide ? () => setHover(null) : undefined}>
       {multi ? (
         <header className="top multi-top">
-          <OpponentsBar me={me} opps={opps} state={state} onPick={(p) => { if (p.selectable) send({ t: 'player', id: p.id }); else document.getElementById(`table-${p.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' }); }} />
+          <OpponentsBar me={me} opps={opps} state={state} targets={targets} onPick={(p) => { if (p.selectable) send({ t: 'player', id: p.id }); else document.getElementById(`table-${p.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' }); }} />
           <button className="icon" aria-label="Menu" onClick={() => setMenu(true)}>⋯</button>
+          <Feed lines={feed} />
         </header>
       ) : <>
       <header className="top">
@@ -279,7 +282,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
       </div>
 
       {multi
-        ? <Tables me={me} opps={opps} state={state} hot={hot} Face={CardFace} renderField={(p, mine) => <Battlefield p={p} mine={mine} hot={mine && hot} onAct={act} onInspect={setInspect} />} onAct={act} onInspect={setInspect} />
+        ? <Tables me={me} opps={opps} state={state} hot={hot} targets={targets} Face={CardFace} renderField={(p, mine) => <Battlefield p={p} mine={mine} hot={mine && hot} onAct={act} onInspect={setInspect} />} onAct={act} onInspect={setInspect} />
         : <Battlefield p={me} mine hot={hot} onAct={act} onInspect={setInspect} />}
 
       <PlayerBar p={me} active={myTurn} priority={state.priorityPlayer === me.id} onSelect={() => send({ t: 'player', id: me.id })} />
@@ -291,12 +294,13 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
         <div className="prompt-text">
           {top && <button className="top-of-stack" onClick={() => setStackOpen(true)}>↳ {pt(top.text)}</button>}
           <span>{cleanPrompt(state.prompt.text, state.phase)}</span>
+          {multi && elsewhere > 0 && <b className="tg-hint">{t('🎯 {0} alvo(s) em outras mesas: toque no 🎯 acima', elsewhere)}</b>}
         </div>
         <div className="buttons">
           {state.prompt.cancel && <button className="btn big" onClick={() => send({ t: 'cancel' })}>{label(state.prompt.cancel)}</button>}
           {state.prompt.ok && <button className="btn primary big" onClick={() => send({ t: 'ok' })}>{label(state.prompt.ok)}</button>}
           {state.prompt.text.startsWith('Priority') && <button className="btn big pass-turn" onClick={() => send({ t: 'passTurn' })} title={t('Passar até o fim do turno')}>⏭</button>}
-          {!state.prompt.ok && !state.prompt.cancel && <span className="waiting">{conn === 'open' ? t('Aguardando {0}…', state.players.find((p) => p.id === state.priorityPlayer)?.name ?? opp.name) : t('Reconectando…')}</span>}
+          {!state.prompt.ok && !state.prompt.cancel && isWaiting(state) && <span className="waiting">{conn === 'open' ? t('Aguardando {0}…', state.players.find((p) => p.id === state.priorityPlayer)?.name ?? opp.name) : t('Reconectando…')}</span>}
         </div>
       </footer>
 
@@ -364,6 +368,11 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
       )}
     </div></LayoutGroup>
   );
+}
+
+/** "Waiting for X" only when the engine really is waiting on someone else (no open input of ours). */
+function isWaiting(s: State) {
+  return !s.prompt.text || s.prompt.text.startsWith('Waiting');
 }
 
 function label(s: string) {

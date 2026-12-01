@@ -282,3 +282,22 @@ table.stops td:first-child { text-align: left; }
 .seg button { flex: 1; min-height: 44px; border-radius: 10px; background: var(--felt); border: 1px solid var(--line); color: inherit; font: inherit; }
 .seg button.on { border-color: #c9a7ff; background: #c9a7ff22; font-weight: 700; }
 .decks.cmd { display: grid; gap: 6px; }
+
+/* targets across tables, minimap, footer on phones */
+.opp { position: relative; }
+.opp .tg { position: absolute; top: -6px; right: -4px; font-size: 11px; font-weight: 800; padding: 1px 5px; border-radius: 9px; background: #ffcf5a; color: #1a1030; box-shadow: 0 0 0 2px #160c29; animation: tgpulse 1.2s ease-in-out infinite; }
+@keyframes tgpulse { 50% { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .opp .tg { animation: none; } }
+.minimap { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 2px 8px; }
+.minimap button { min-height: 28px; border-radius: 8px; border: 1px solid var(--line); background: #00000033; color: var(--ink-2); font: inherit; font-size: 11px; display: flex; gap: 3px; align-items: center; justify-content: center; min-width: 0; }
+.minimap button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.minimap button.on { border-color: #c9a7ff; color: inherit; background: #c9a7ff22; font-weight: 700; }
+.minimap button.active span::before { content: "▸"; color: #f0a6d6; }
+.minimap i { font-style: normal; color: #ffcf5a; font-weight: 800; }
+.tg-hint { display: block; color: #ffcf5a; font-size: 12px; }
+.multi .feed { top: 70px; }
+@media (max-width: 480px) {
+  .action { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .action .buttons { justify-content: flex-end; }
+  .action .buttons .btn.big { flex: 1; min-width: 0; }
+}

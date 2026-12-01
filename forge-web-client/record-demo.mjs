@@ -68,7 +68,7 @@ for (let i = 1; i <= 3; i++) {
 }
 await page.locator('.opps .opp').first().click();
 await sleep(1500);
-await page.locator('.dots button').first().click();
+await page.locator('.minimap button').first().click();
 await sleep(1500);
 // play a few turns of commander via autopilot + primary buttons
 for (let i = 0; i < 25; i++) {

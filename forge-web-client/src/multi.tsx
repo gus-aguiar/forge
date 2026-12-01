@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import type { Card, Player, State } from './types';
 import { t } from './i18n';
+import { targetCounts } from './rules';
+export { targetCounts };
 
 /** Commander damage `victim` has taken from `from`'s commanders (highest single commander; 21 loses). */
 export function cmdDamage(victim: Player, fromId: number) {
@@ -11,7 +13,7 @@ export function cmdDamage(victim: Player, fromId: number) {
  * Fixed strip of opponents for multiplayer: life, commander and the commander damage they have dealt to me.
  * Tapping a chip jumps to that opponent's table (or targets the player when the engine asks for one).
  */
-export function OpponentsBar({ me, opps, state, onPick }: { me: Player; opps: Player[]; state: State; onPick: (p: Player) => void }) {
+export function OpponentsBar({ me, opps, state, onPick, targets }: { me: Player; opps: Player[]; state: State; onPick: (p: Player) => void; targets: Map<number, number> }) {
   return (
     <div className="opps" role="list" aria-label={t('Oponentes')}>
       {opps.map((p) => {
@@ -23,7 +25,8 @@ export function OpponentsBar({ me, opps, state, onPick }: { me: Player; opps: Pl
             <span className="opp-name">{state.priorityPlayer === p.id && <i className="prio" />}{p.name}</span>
             <b className="opp-life">{p.life}</b>
             {cmd && <span className="opp-cmd" title={cmd.name}>{cmd.name}</span>}
-            <span className={`opp-cd ${cd >= 15 ? 'hot' : ''}`} title={t('Dano de comandante em você')}>⚔ {cd}/21</span>
+            <span className={`opp-cd ${cd >= 15 ? 'hot' : ''}`} title={t('Dano de comandante em você')}>✋{p.handCount} ⚔{cd}/21</span>
+            {(targets.get(p.id) ?? 0) > 0 && <span className="tg" aria-label={t('{0} alvos aqui', targets.get(p.id)!)}>🎯{targets.get(p.id)}</span>}
           </button>
         );
       })}
@@ -58,8 +61,8 @@ function CommandZone({ p, Face, onAct, onInspect }: { p: Player; Face: FaceT; on
  * One full-width table per player, swiped sideways (scroll-snap). Mine is first and fills the screen;
  * never several boards squeezed together.
  */
-export function Tables({ me, opps, state, Face, renderField, onAct, onInspect }: {
-  me: Player; opps: Player[]; state: State; hot: boolean; Face: FaceT;
+export function Tables({ me, opps, state, Face, renderField, onAct, onInspect, targets }: {
+  me: Player; opps: Player[]; state: State; hot: boolean; Face: FaceT; targets: Map<number, number>;
   renderField: (p: Player, mine: boolean) => ReactNode; onAct: (c: Card) => void; onInspect: (c: Card) => void;
 }) {
   const all = [me, ...opps];
@@ -72,6 +75,13 @@ export function Tables({ me, opps, state, Face, renderField, onAct, onInspect }:
     return () => el.removeEventListener('scroll', on);
   }, []);
   const go = (i: number) => ref.current?.scrollTo({ left: i * ref.current.clientWidth, behavior: 'smooth' });
+  // Targets only on one other table (none on mine): jump there so the player is never stuck.
+  const key = [...targets.entries()].map(([k, v]) => `${k}:${v}`).join(',');
+  useEffect(() => {
+    if (!targets.size || targets.get(me.id)) return;
+    const where = all.map((p, i) => (targets.get(p.id) ? i : -1)).filter((i) => i > 0);
+    if (where.length === 1) go(where[0]);
+  }, [key]); // eslint-disable-line
   return (
     <div className="tables-wrap">
       <div className="tables" ref={ref}>
@@ -90,8 +100,12 @@ export function Tables({ me, opps, state, Face, renderField, onAct, onInspect }:
           );
         })}
       </div>
-      <div className="dots" role="tablist">
-        {all.map((p, i) => <button key={p.id} role="tab" aria-selected={idx === i} aria-label={i === 0 ? t('Sua mesa') : t('Mesa de {0}', p.name)} className={idx === i ? 'on' : ''} onClick={() => go(i)} />)}
+      <div className="minimap" role="tablist" aria-label={t('Mesas')}>
+        {all.map((p, i) => (
+          <button key={p.id} role="tab" aria-selected={idx === i} className={`${idx === i ? 'on' : ''} ${state.activePlayer === p.id ? 'active' : ''}`} onClick={() => go(i)}>
+            <span>{i === 0 ? t('Eu') : p.name}</span>{(targets.get(p.id) ?? 0) > 0 && <i>🎯{targets.get(p.id)}</i>}
+          </button>
+        ))}
       </div>
     </div>
   );
