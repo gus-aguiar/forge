@@ -5,6 +5,7 @@ import type { DeckInfo, Session } from './types';
 import { Game } from './Game';
 import { lang, setLang, t } from './i18n';
 import { MotionConfig } from 'motion/react';
+import { FourP } from './lab/FourP';
 
 const KEY = 'forge.session';
 const NAME = 'forge.name';
@@ -102,4 +103,5 @@ function App() {
     }} />;
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><MotionConfig reducedMotion="user"><App /></MotionConfig></StrictMode>);
+const isLab = location.pathname.startsWith('/lab/4p');
+createRoot(document.getElementById('root')!).render(<StrictMode><MotionConfig reducedMotion="user">{isLab ? <FourP /> : <App />}</MotionConfig></StrictMode>);
