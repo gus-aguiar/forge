@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Card, Lobby, Player, Prompt, Session, State } from './types';
 import { AnimatePresence, LayoutGroup, motion as motionChip } from 'motion/react';
 import { BoardCard, HandFan, LandGroup, Life, StackSpot } from './anim';
+import { pt } from './i18n';
 
 const PHASES: Record<string, string> = {
   UNTAP: 'Desvirar', UPKEEP: 'Manutenção', DRAW: 'Compra', MAIN1: 'Principal 1', COMBAT_BEGIN: 'Início do combate',
@@ -125,7 +126,7 @@ function PromptSheet({ p, cardsById, onAnswer }: { p: Prompt; cardsById: Map<num
   return (
     <div className="sheet-wrap">
       <div className="sheet" role="dialog" aria-label={p.message}>
-        <h2 className="ask">{p.message || 'Escolha'}</h2>
+        <h2 className="ask">{pt(p.message) || 'Escolha'}</h2>
         <div className={`opts ${p.cards ? 'with-cards' : ''}`}>
           {p.options.map((o, i) => {
             const cid = p.cards?.[i];
@@ -133,7 +134,7 @@ function PromptSheet({ p, cardsById, onAnswer }: { p: Prompt; cardsById: Map<num
             return (
               <button key={i} className={`opt ${picked.includes(i) ? 'on' : ''}`} onClick={() => toggle(i)}>
                 {c && <CardFace c={c} size="sm" />}
-                <span>{o}</span>
+                <span>{pt(o)}</span>
               </button>
             );
           })}
@@ -235,7 +236,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
 
       <footer className="action">
         <div className="prompt-text">
-          {top && <button className="top-of-stack" onClick={() => setStackOpen(true)}>↳ {top.text}</button>}
+          {top && <button className="top-of-stack" onClick={() => setStackOpen(true)}>↳ {pt(top.text)}</button>}
           <span>{cleanPrompt(state.prompt.text, state.phase)}</span>
         </div>
         <div className="buttons">
@@ -262,7 +263,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
         </div>
       )}
       <StackSpot top={top} Face={CardFace} onOpen={() => setStackOpen(true)} />
-      <AnimatePresence>{toast && <motionChip.div key={toast} className="toast" role="status" initial={{ opacity: 0, y: 12, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, x: '-50%' }}>{toast}</motionChip.div>}</AnimatePresence>
+      <AnimatePresence>{toast && <motionChip.div key={toast} className="toast" role="status" initial={{ opacity: 0, y: 12, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, x: '-50%' }}>{pt(toast)}</motionChip.div>}</AnimatePresence>
       {inspect && <Inspect c={cardsById.get(inspect.id) ?? inspect} onClose={() => setInspect(null)} action={(cardsById.get(inspect.id) ?? inspect).selectable ? { label: me.hand.some((h) => h.id === inspect.id) ? 'Jogar' : 'Selecionar', run: () => act(inspect) } : undefined} />}
       {stackOpen && (
         <div className="sheet-wrap" onClick={() => setStackOpen(false)}>
@@ -305,5 +306,5 @@ function label(s: string) {
 
 function cleanPrompt(text: string, phase: string | null) {
   if (text.startsWith('Priority:')) return phase ? `${PHASES[phase] ?? phase}: jogue algo ou passe` : 'Sua vez de agir';
-  return text.replace(/\n+/g, ' ');
+  return pt(text).replace(/\n+/g, ' ');
 }

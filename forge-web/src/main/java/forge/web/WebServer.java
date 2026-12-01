@@ -148,7 +148,7 @@ public final class WebServer {
 
         HttpServer http = HttpServer.create(new InetSocketAddress(port), 64);
         http.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(8));
-        http.createContext("/api/health", ex -> json(ex, 200, Map.of("ok", true, "rooms", ROOMS.size())));
+        http.createContext("/api/health", ex -> { ex.getResponseHeaders().set("Access-Control-Allow-Origin", "*"); json(ex, 200, Map.of("ok", true, "rooms", ROOMS.size())); });
         http.createContext("/api/decks", ex -> {
             List<Map<String, String>> out = new ArrayList<>();
             Decks.INFO.forEach((id, v) -> out.add(Map.of("id", id, "name", v[0], "color", v[1], "pitch", v[2])));
