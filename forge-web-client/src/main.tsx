@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import type { Session } from './types';
 import { Game } from './Game';
+import { MotionConfig } from 'motion/react';
 
 const KEY = 'forge.session';
 const NAME = 'forge.name';
@@ -67,4 +68,4 @@ function App() {
   return <Game session={session} onLeave={() => { store.del(KEY); setSession(null); history.replaceState(null, '', '/'); }} />;
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode><MotionConfig reducedMotion="user"><App /></MotionConfig></StrictMode>);

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Card, Lobby, Player, Prompt, Session, State } from './types';
+import { AnimatePresence, LayoutGroup, motion as motionChip } from 'motion/react';
+import { BoardCard, HandFan, LandGroup, Life, StackSpot } from './anim';
 
 const PHASES: Record<string, string> = {
   UNTAP: 'Desvirar', UPKEEP: 'Manutenção', DRAW: 'Compra', MAIN1: 'Principal 1', COMBAT_BEGIN: 'Início do combate',
@@ -64,45 +66,7 @@ function CardFace({ c, size = 'md' }: { c: Card; size?: 'sm' | 'md' | 'lg' }) {
   );
 }
 
-function useLongPress(onLong: () => void, onTap: () => void) {
-  const t = useRef<number>();
-  const fired = useRef(false);
-  return {
-    onPointerDown: () => { fired.current = false; t.current = window.setTimeout(() => { fired.current = true; onLong(); }, 450); },
-    onPointerUp: () => { clearTimeout(t.current); if (!fired.current) onTap(); },
-    onPointerLeave: () => clearTimeout(t.current),
-    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-  };
-}
-
-function BoardCard({ c, onAct, onInspect }: { c: Card; onAct: (c: Card) => void; onInspect: (c: Card) => void }) {
-  const lp = useLongPress(() => onInspect(c), () => (c.selectable ? onAct(c) : onInspect(c)));
-  const cls = ['bcard', c.tapped && 'tapped', c.selectable && 'can', c.selected && 'chosen', c.attacking && 'attacking', c.blocking && 'blocking', c.sick && c.creature && 'sick'].filter(Boolean).join(' ');
-  return (
-    <button className={cls} {...lp} aria-label={`${c.name}${c.tapped ? ', virada' : ''}`}>
-      <CardFace c={c} size="sm" />
-      {c.creature && <span className={`pt ${c.damage ? 'hurt' : ''}`}>{c.power}/{(c.toughness ?? 0) - (c.damage ?? 0)}</span>}
-      {c.counters && <span className="ctr">{Object.entries(c.counters).map(([k, v]) => `${v} ${k}`).join(' · ')}</span>}
-      {c.attacking && <span className="badge atk">⚔</span>}
-      {c.blocking && <span className="badge blk">🛡</span>}
-    </button>
-  );
-}
-
-function LandGroup({ cards, onAct, onInspect }: { cards: Card[]; onAct: (c: Card) => void; onInspect: (c: Card) => void }) {
-  const untapped = cards.filter((c) => !c.tapped);
-  const target = cards.find((c) => c.selectable && !c.tapped) ?? cards.find((c) => c.selectable);
-  const rep = untapped[0] ?? cards[0];
-  const lp = useLongPress(() => onInspect(rep), () => (target ? onAct(target) : onInspect(rep)));
-  return (
-    <button className={`land ${target ? 'can' : ''} ${untapped.length === 0 ? 'tapped' : ''}`} {...lp} aria-label={`${rep.name}: ${untapped.length} de ${cards.length} desviradas`}>
-      <CardFace c={rep} size="sm" />
-      <span className="count">{untapped.length}/{cards.length}</span>
-    </button>
-  );
-}
-
-function Battlefield({ p, mine, onAct, onInspect }: { p: Player; mine: boolean; onAct: (c: Card) => void; onInspect: (c: Card) => void }) {
+function Battlefield({ p, mine, hot, onAct, onInspect }: { p: Player; mine: boolean; hot?: boolean; onAct: (c: Card) => void; onInspect: (c: Card) => void }) {
   const lands = p.battlefield.filter((c) => c.land);
   const others = p.battlefield.filter((c) => !c.land);
   const groups = useMemo(() => {
@@ -110,14 +74,13 @@ function Battlefield({ p, mine, onAct, onInspect }: { p: Player; mine: boolean; 
     for (const c of lands) { const k = c.name ?? String(c.id); m.set(k, [...(m.get(k) ?? []), c]); }
     return [...m.values()];
   }, [lands]);
-  const landsRow = <div className="row lands">{groups.map((g) => <LandGroup key={g[0].name} cards={g} onAct={onAct} onInspect={onInspect} />)}</div>;
+  const landsRow = <div className="row lands">{groups.map((g) => <LandGroup key={g[0].name} cards={g} Face={CardFace} onAct={onAct} onInspect={onInspect} />)}</div>;
   const creaturesRow = (
     <div className="row creatures">
-      
-      {others.map((c) => <BoardCard key={c.id} c={c} onAct={onAct} onInspect={onInspect} />)}
+      <AnimatePresence initial={false}>{others.map((c) => <BoardCard key={c.id} c={c} mine={mine} Face={CardFace} onAct={onAct} onInspect={onInspect} />)}</AnimatePresence>
     </div>
   );
-  return <section className={`bf ${mine ? 'mine' : 'theirs'}`}>{mine ? <>{creaturesRow}{landsRow}</> : <>{landsRow}{creaturesRow}</>}</section>;
+  return <section id={mine ? 'my-field' : undefined} className={`bf ${mine ? 'mine' : 'theirs'} ${hot ? 'drop-hot' : ''}`}>{mine ? <>{creaturesRow}{landsRow}</> : <>{landsRow}{creaturesRow}</>}</section>;
 }
 
 function PlayerBar({ p, active, priority, onSelect }: { p: Player; active: boolean; priority: boolean; onSelect: () => void }) {
@@ -131,7 +94,7 @@ function PlayerBar({ p, active, priority, onSelect }: { p: Player; active: boole
         <span title="Cemitério">🪦 {p.graveyard.length}</span>
         {mana.length > 0 && <span className="mana">{mana.map(([k, v]) => <b key={k} className={`m-${k}`}>{v}</b>)}</span>}
       </span>
-      <span className="life">{p.life}</span>
+      <Life value={p.life} />
     </button>
   );
 }
@@ -213,6 +176,21 @@ export function Game({ session, onLeave }: { session: Session; onLeave: () => vo
   const [inspect, setInspect] = useState<Card | null>(null);
   const [stackOpen, setStackOpen] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [hot, setHot] = useState(false);
+  const [pending, setPending] = useState<{ id: number; at: number } | null>(null);
+  const [rejectedId, setRejectedId] = useState<number | null>(null);
+  // An optimistic drop is rejected if the engine flashes an error, or the card is still in hand
+  // with a plain priority prompt shortly after (e.g. not enough mana / not a legal moment).
+  useEffect(() => {
+    if (!pending || !state) return;
+    const me0 = state.players.find((p) => p.id === state.me);
+    const still = me0?.hand.some((h) => h.id === pending.id);
+    if (!still) { setPending(null); return; }
+    const reject = () => { setRejectedId(pending.id); setPending(null); setTimeout(() => setRejectedId(null), 600); };
+    if (toast) { reject(); return; }
+    const t = setTimeout(() => { if (!prompt && state.prompt.text.startsWith('Priority')) reject(); }, 1400);
+    return () => clearTimeout(t);
+  }, [state, toast, pending, prompt]);
 
   const cardsById = useMemo(() => {
     const m = new Map<number, Card>();
@@ -233,7 +211,7 @@ export function Game({ session, onLeave }: { session: Session; onLeave: () => vo
   const top = state.stack[0];
 
   return (
-    <div className={`game ${myTurn ? 'my-turn' : 'their-turn'}`}>
+    <LayoutGroup><div className={`game ${myTurn ? 'my-turn' : 'their-turn'}`}>
       <header className="top">
         <PlayerBar p={opp} active={!myTurn} priority={state.priorityPlayer === opp.id} onSelect={() => send({ t: 'player', id: opp.id })} />
         <button className="icon" aria-label="Menu" onClick={() => setMenu(true)}>⋯</button>
@@ -245,20 +223,15 @@ export function Game({ session, onLeave }: { session: Session; onLeave: () => vo
       <div className="midline">
         <span className="turn">T{state.turn} · {myTurn ? 'Seu turno' : `Turno de ${opp.name}`}</span>
         <ol className="phases">{PHASE_STRIP.map((ph) => <li key={ph} className={state.phase === ph || (ph === 'COMBAT_DAMAGE' && state.phase?.includes('DAMAGE')) ? 'now' : ''}>{PHASE_SHORT[ph]}</li>)}</ol>
-        {state.stack.length > 0 && <button className="stack-chip" onClick={() => setStackOpen(true)}>Pilha {state.stack.length}</button>}
+        <AnimatePresence>{state.stack.length > 0 && <motionChip.button key="chip" className="stack-chip" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} onClick={() => setStackOpen(true)}>Pilha {state.stack.length}</motionChip.button>}</AnimatePresence>
       </div>
 
-      <Battlefield p={me} mine onAct={act} onInspect={setInspect} />
+      <Battlefield p={me} mine hot={hot} onAct={act} onInspect={setInspect} />
 
       <PlayerBar p={me} active={myTurn} priority={state.priorityPlayer === me.id} onSelect={() => send({ t: 'player', id: me.id })} />
 
-      <div className="hand" role="list" aria-label="Sua mão">
-        {me.hand.map((c, i) => (
-          <button key={c.id} role="listitem" className={`hcard ${c.selectable ? 'can' : ''} ${c.selected ? 'chosen' : ''}`} style={{ ['--i' as string]: i, ['--n' as string]: me.hand.length }} onClick={() => setInspect(c)}>
-            <CardFace c={c} size="md" />
-          </button>
-        ))}
-      </div>
+      <HandFan cards={me.hand} Face={CardFace} dropZone={() => document.getElementById('my-field')} onHot={setHot} rejectedId={rejectedId}
+        onPlay={(c) => { setPending({ id: c.id, at: Date.now() }); act(c); }} onInspect={setInspect} />
 
       <footer className="action">
         <div className="prompt-text">
@@ -288,7 +261,8 @@ export function Game({ session, onLeave }: { session: Session; onLeave: () => vo
           </div>
         </div>
       )}
-      {toast && <div className="toast" role="status">{toast}</div>}
+      <StackSpot top={top} Face={CardFace} onOpen={() => setStackOpen(true)} />
+      <AnimatePresence>{toast && <motionChip.div key={toast} className="toast" role="status" initial={{ opacity: 0, y: 12, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, x: '-50%' }}>{toast}</motionChip.div>}</AnimatePresence>
       {inspect && <Inspect c={cardsById.get(inspect.id) ?? inspect} onClose={() => setInspect(null)} action={(cardsById.get(inspect.id) ?? inspect).selectable ? { label: me.hand.some((h) => h.id === inspect.id) ? 'Jogar' : 'Selecionar', run: () => act(inspect) } : undefined} />}
       {stackOpen && (
         <div className="sheet-wrap" onClick={() => setStackOpen(false)}>
@@ -319,7 +293,7 @@ export function Game({ session, onLeave }: { session: Session; onLeave: () => vo
           </div>
         </div>
       )}
-    </div>
+    </div></LayoutGroup>
   );
 }
 
