@@ -139,6 +139,18 @@ public final class WebGuiGame extends AbstractGuiGame {
             pj.put("battlefield", cards(p.getCards(ZoneType.Battlefield), combat, false));
             pj.put("graveyard", cards(p.getCards(ZoneType.Graveyard), combat, false));
             pj.put("exile", cards(p.getCards(ZoneType.Exile), combat, false));
+            pj.put("command", cards(p.getCards(ZoneType.Command), combat, false));
+            pj.put("commanders", commanderJson(p, combat));
+            // Commander damage this player has received, per enemy commander (21 from one commander loses).
+            List<Map<String, Object>> cdmg = new ArrayList<>();
+            for (PlayerView src : gv.getPlayers()) {
+                if (src.getCommanders() == null) continue;
+                for (CardView cmd : src.getCommanders()) {
+                    int d = p.getCommanderDamage(cmd);
+                    if (d > 0) cdmg.add(Map.of("from", src.getId(), "commander", cmd.getId(), "name", cmd.getName(), "damage", d));
+                }
+            }
+            pj.put("commanderDamage", cdmg);
             Map<String, Integer> mana = new LinkedHashMap<>();
             String[] names = {"W", "U", "B", "R", "G", "C"};
             byte[] colors = {forge.card.MagicColor.WHITE, forge.card.MagicColor.BLUE, forge.card.MagicColor.BLACK, forge.card.MagicColor.RED, forge.card.MagicColor.GREEN, forge.card.MagicColor.COLORLESS};
@@ -173,6 +185,18 @@ public final class WebGuiGame extends AbstractGuiGame {
         }
         if (toast != null) { s.put("toast", toast); toast = null; }
         return s;
+    }
+
+    private List<Map<String, Object>> commanderJson(PlayerView p, CombatView combat) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (p.getCommanders() == null) return out;
+        for (CardView c : p.getCommanders()) {
+            Map<String, Object> j = cardJson(c, combat, false);
+            j.put("tax", 2 * p.getCommanderCast(c));
+            j.put("zone", c.getZone() == null ? null : c.getZone().name());
+            out.add(j);
+        }
+        return out;
     }
 
     private List<Map<String, Object>> cards(Iterable<CardView> cs, CombatView combat, boolean hand) {

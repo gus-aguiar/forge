@@ -244,3 +244,41 @@ img { -webkit-user-drag: none; user-select: none; }
 table.stops { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.stops td, table.stops th { padding: 4px 6px; text-align: center; }
 table.stops td:first-child { text-align: left; }
+
+/* ---------- multiplayer / commander ---------- */
+.game.multi { grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; grid-template-columns: minmax(0, 1fr); }
+.multi-top { padding-bottom: 4px; }
+.opps { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.opp { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "n l" "c c" "d d"; gap: 0 4px; padding: 4px 6px; min-height: 44px; min-width: 0; border-radius: 10px; background: var(--felt); border: 1px solid var(--line); text-align: left; color: inherit; font: inherit; }
+.opp.active { border-color: #f0a6d6; }
+.opp.can { outline: 2px solid var(--can); }
+.opp.out { opacity: .4; }
+.opp-name { grid-area: n; font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 4px; align-items: center; }
+.opp-life { grid-area: l; font: 800 18px/1 system-ui; font-variant-numeric: tabular-nums; }
+.opp-cmd { grid-area: c; font-size: 10px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opp-cd { grid-area: d; font-size: 10px; color: var(--ink-2); }
+.opp-cd.hot { color: #ff8a8a; font-weight: 700; }
+.tables-wrap { display: flex; flex-direction: column; min-height: 0; }
+.tables { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.tables::-webkit-scrollbar { display: none; }
+.table { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; min-height: 0; }
+.table .bf { flex: 1; min-height: 0; }
+.table-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 12px; font-size: 13px; }
+.table.active .table-head b { color: #f0a6d6; }
+.table.mine.active .table-head b { color: #c9a7ff; }
+.cmdzone { display: flex; gap: 6px; padding: 2px 10px; overflow-x: auto; scrollbar-width: none; }
+.cmdcard { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border-radius: 10px; background: #00000033; border: 1px solid var(--line); color: inherit; font: inherit; text-align: left; min-height: 44px; max-width: 100%; }
+.cmdcard.can { outline: 2px solid var(--can); }
+.cmdcard.away { opacity: .6; }
+.cmdcard .face.sm { width: 32px; height: 45px; }
+.cmd-meta { display: grid; min-width: 0; }
+.cmd-meta b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd-meta small { font-size: 10px; color: var(--ink-2); }
+.dots { display: flex; justify-content: center; gap: 2px; }
+.dots button { width: 28px; height: 20px; background: none; border: 0; display: grid; place-items: center; }
+.dots button::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #ffffff44; }
+.dots button.on::after { background: #c9a7ff; width: 16px; border-radius: 4px; }
+.seg { display: flex; gap: 6px; margin-bottom: 8px; }
+.seg button { flex: 1; min-height: 44px; border-radius: 10px; background: var(--felt); border: 1px solid var(--line); color: inherit; font: inherit; }
+.seg button.on { border-color: #c9a7ff; background: #c9a7ff22; font-weight: 700; }
+.decks.cmd { display: grid; gap: 6px; }

@@ -30,6 +30,23 @@ function detect(): Lang {
 export let lang: Lang = detect();
 export function setLang(l: Lang) { lang = l; try { localStorage.setItem(KEY, l); } catch { /* ignore */ } location.reload(); }
 const EN: Record<string, string> = {
+ "Jogadores": "Players",
+ "{0} jogadores": "{0} players",
+ "Criar mesa Commander": "Create Commander table",
+ "40 de vida, zona de comando, dano de comandante e taxa. Chame amigos pelo link; lugares vazios viram IA.": "40 life, command zone, commander damage and tax. Invite friends by link; empty seats become AI.",
+ "Commander para {0}. Mande o link; lugares vazios viram IA quando você começar.": "Commander for {0}. Send the link; empty seats become AI when you start.",
+ "livre (IA se ninguém entrar)": "open (AI if nobody joins)",
+ "Começar agora ({0} IA)": "Start now ({0} AI)",
+ "Nova mesa Commander": "New Commander table",
+ "de vida": "life",
+ "dano de comandante em você": "commander damage to you",
+ "Dano de comandante em você": "Commander damage to you",
+ "Zona de comando": "Command zone",
+ "Em jogo": "In play",
+ "taxa": "tax",
+ "Sua mesa": "Your table",
+ "Mesa de {0}": "{0}'s table",
+ "Dano de comandante que você causou": "Commander damage you dealt",
  "Piloto automático": "Autopilot",
  "Piloto automático e paradas": "Autopilot and stops",
  "Passar sozinho quando não houver jogada possível": "Pass automatically when there is no legal play",

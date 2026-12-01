@@ -33,14 +33,15 @@ function Home({ onSession }: { onSession: (s: Session) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [decks, setDecks] = useState<DeckInfo[]>([]);
+  const [cmdPlayers, setCmdPlayers] = useState(4);
   const [deck, setDeck] = useState(store.get<string>(DECK) ?? 'red');
   useEffect(() => { fetch('/api/decks').then((r) => r.json()).then(setDecks).catch(() => {}); }, []);
   const pick = (id: string) => { setDeck(id); store.set(DECK, id); };
-  const go = async (fn: () => Promise<any>, mode?: 'ai' | 'friend') => {
+  const go = async (fn: () => Promise<any>, mode?: 'ai' | 'friend' | 'commander') => {
     if (!name.trim()) { setErr(t('Coloque seu nome')); return; }
     store.set(NAME, name.trim());
     setBusy(true); setErr('');
-    try { const r = await fn(); onSession({ code: r.code, token: r.token, seat: r.seat, mode: r.mode ?? mode, name: name.trim(), deck }); }
+    try { const r = await fn(); onSession({ code: r.code, token: r.token, seat: r.seat, mode: r.mode ?? mode, name: name.trim(), deck, capacity: r.capacity }); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (
@@ -69,6 +70,14 @@ function Home({ onSession }: { onSession: (s: Session) => void }) {
         <>
           <button className="btn primary big" disabled={busy} onClick={() => go(() => post('/api/rooms', { name, mode: 'ai', deck }), 'ai')}>{t('Jogar contra a IA')}</button>
           <button className="btn big" disabled={busy} onClick={() => go(() => post('/api/rooms', { name, mode: 'friend', deck }), 'friend')}>{t('Chamar um amigo (link)')}</button>
+          <fieldset className="decks cmd">
+            <legend>Commander</legend>
+            <div className="seg" role="radiogroup" aria-label={t('Jogadores')}>
+              {[2, 3, 4].map((n) => <button key={n} role="radio" aria-checked={cmdPlayers === n} className={cmdPlayers === n ? 'on' : ''} onClick={() => setCmdPlayers(n)}>{t('{0} jogadores', n)}</button>)}
+            </div>
+            <button className="btn big" disabled={busy} onClick={() => go(() => post('/api/rooms', { name, mode: 'commander', players: cmdPlayers }), 'commander')}>{t('Criar mesa Commander')}</button>
+            <small className="fine">{t('40 de vida, zona de comando, dano de comandante e taxa. Chame amigos pelo link; lugares vazios viram IA.')}</small>
+          </fieldset>
         </>
       )}
       {err && <p className="err" role="alert">{err}</p>}
@@ -86,8 +95,8 @@ function App() {
   return <Game session={session} onLeave={() => { store.del(KEY); setSession(null); history.replaceState(null, '', '/'); }}
     onRematch={async () => {
       try {
-        const r = await post('/api/rooms', { name: session.name, mode: session.mode, deck: session.deck ?? store.get<string>(DECK) ?? 'red' });
-        const s: Session = { code: r.code, token: r.token, seat: r.seat, mode: r.mode, name: session.name, deck: session.deck };
+        const r = await post('/api/rooms', { name: session.name, mode: session.mode, players: session.capacity, deck: session.deck ?? store.get<string>(DECK) ?? 'red' });
+        const s: Session = { code: r.code, token: r.token, seat: r.seat, mode: r.mode, name: session.name, deck: session.deck, capacity: r.capacity };
         store.set(KEY, s); setSession(s); history.replaceState(null, '', `/r/${s.code}`);
       } catch { store.del(KEY); setSession(null); history.replaceState(null, '', '/'); }
     }} />;
