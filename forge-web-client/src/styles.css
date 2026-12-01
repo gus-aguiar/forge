@@ -233,3 +233,4 @@ img { -webkit-user-drag: none; user-select: none; }
   .feed { left: calc(50% - 170px); }
   .toast { left: calc(50% - 170px); }
 }
+.brand .lang { margin-left: auto; min-width: 48px; min-height: 44px; font-weight: 700; }

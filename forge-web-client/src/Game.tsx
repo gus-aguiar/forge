@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Card, Lobby, Player, Prompt, Session, State } from './types';
 import { AnimatePresence, LayoutGroup, motion as motionChip } from 'motion/react';
 import { BoardCard, HandFan, LandGroup, Life, StackSpot } from './anim';
-import { pt } from './i18n';
+import { pt, t } from './i18n';
 import { Feed, useOpponentFeed } from './feed';
 
 const PHASES: Record<string, string> = {
@@ -43,7 +43,7 @@ function useForgeSocket(session: Session) {
       };
       w.onclose = (e) => {
         setConn('closed');
-        if (e.code === 4004) { setFatal('Esta partida não existe mais.'); return; }
+        if (e.code === 4004) { setFatal(t('Esta partida não existe mais.')); return; }
         if (!stop) timer = window.setTimeout(open, Math.min(8000, 500 * 2 ** retry++));
       };
     };
@@ -110,7 +110,7 @@ function Inspect({ c, onClose, action }: { c: Card; onClose: () => void; action?
         {c.text && <p className="rules">{c.text}</p>}
         <div className="sheet-actions">
           {action && <button className="btn primary big" onClick={() => { action.run(); onClose(); }}>{action.label}</button>}
-          <button className="btn big" onClick={onClose}>Fechar</button>
+          <button className="btn big" onClick={onClose}>{t('Fechar')}</button>
         </div>
       </div>
     </div>
@@ -127,7 +127,7 @@ function PromptSheet({ p, cardsById, onAnswer }: { p: Prompt; cardsById: Map<num
   return (
     <div className="sheet-wrap">
       <div className="sheet" role="dialog" aria-label={p.message}>
-        <h2 className="ask">{pt(p.message) || 'Escolha'}</h2>
+        <h2 className="ask">{pt(p.message) || t('Escolha')}</h2>
         <div className={`opts ${p.cards ? 'with-cards' : ''}`}>
           {p.options.map((o, i) => {
             const cid = p.cards?.[i];
@@ -141,8 +141,8 @@ function PromptSheet({ p, cardsById, onAnswer }: { p: Prompt; cardsById: Map<num
           })}
         </div>
         <div className="sheet-actions">
-          {!single && <button className="btn primary big" disabled={picked.length < p.min} onClick={() => onAnswer(picked)}>Confirmar ({picked.length})</button>}
-          {p.min === 0 && <button className="btn big" onClick={() => onAnswer([])}>Nenhum</button>}
+          {!single && <button className="btn primary big" disabled={picked.length < p.min} onClick={() => onAnswer(picked)}>{t('Confirmar ({0})', picked.length)}</button>}
+          {p.min === 0 && <button className="btn big" onClick={() => onAnswer([])}>{t('Nenhum')}</button>}
         </div>
       </div>
     </div>
@@ -153,21 +153,21 @@ function WaitingRoom({ session, lobby, onLeave }: { session: Session; lobby: Lob
   const link = `${location.origin}/r/${session.code}`;
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    try { if (navigator.share) { await navigator.share({ title: 'Forge', text: `${session.name} te chamou para uma partida`, url: link }); return; } } catch { /* cancelled */ }
+    try { if (navigator.share) { await navigator.share({ title: 'Forge', text: t('{0} te chamou para uma partida', session.name), url: link }); return; } } catch { /* cancelled */ }
     try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* ignore */ }
   };
   const friend = session.mode === 'friend';
   return (
     <main className="home">
-      <h1 className="wait-title">{friend ? 'Chame seu amigo' : 'Preparando a partida…'}</h1>
+      <h1 className="wait-title">{friend ? t('Chame seu amigo') : t('Preparando a partida…')}</h1>
       {friend && <>
-        <p className="tag">Mande este link. A partida começa quando ele entrar.</p>
+        <p className="tag">{t('Mande este link. A partida começa quando ele entrar.')}</p>
         <div className="code">{session.code}</div>
-        <button className="btn primary big" onClick={share}>{copied ? 'Link copiado ✓' : 'Compartilhar link'}</button>
+        <button className="btn primary big" onClick={share}>{copied ? t('Link copiado ✓') : t('Compartilhar link')}</button>
         <p className="fine">{link}</p>
       </>}
-      <ul className="seats">{(lobby?.players ?? [session.name]).map((n, i) => <li key={i}>✓ {n}</li>)}{friend && (lobby?.players.length ?? 1) < 2 && <li className="pending">aguardando…</li>}</ul>
-      <button className="btn ghost" onClick={onLeave}>Sair</button>
+      <ul className="seats">{(lobby?.players ?? [session.name]).map((n, i) => <li key={i}>✓ {n}</li>)}{friend && (lobby?.players.length ?? 1) < 2 && <li className="pending">{t('aguardando…')}</li>}</ul>
+      <button className="btn ghost" onClick={onLeave}>{t('Sair')}</button>
     </main>
   );
 }
@@ -204,7 +204,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
     return m;
   }, [state]);
 
-  if (fatal) return <main className="home"><p className="tag">{fatal}</p><button className="btn primary big" onClick={onLeave}>Voltar</button></main>;
+  if (fatal) return <main className="home"><p className="tag">{fatal}</p><button className="btn primary big" onClick={onLeave}>{t('Voltar')}</button></main>;
   if (!state || state.me == null || state.players.length === 0) return <WaitingRoom session={session} lobby={lobby} onLeave={onLeave} />;
 
   const me = state.players.find((p) => p.id === state.me)!;
@@ -229,8 +229,8 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
       <Battlefield p={opp} mine={false} onAct={act} onInspect={setInspect} />
 
       <div className="midline">
-        <span className="turn">T{state.turn} · {myTurn ? 'Seu turno' : `Turno de ${opp.name}`}</span>
-        <ol className="phases">{PHASE_STRIP.map((ph) => <li key={ph} className={state.phase === ph || (ph === 'COMBAT_DAMAGE' && state.phase?.includes('DAMAGE')) ? 'now' : ''}>{PHASE_SHORT[ph]}</li>)}</ol>
+        <span className="turn">T{state.turn} · {myTurn ? t('Seu turno') : t('Turno de {0}', opp.name)}</span>
+        <ol className="phases">{PHASE_STRIP.map((ph) => <li key={ph} className={state.phase === ph || (ph === 'COMBAT_DAMAGE' && state.phase?.includes('DAMAGE')) ? 'now' : ''}>{t(PHASE_SHORT[ph])}</li>)}</ol>
         <AnimatePresence>{state.stack.length > 0 && <motionChip.button key="chip" className="stack-chip" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} onClick={() => setStackOpen(true)}>Pilha {state.stack.length}</motionChip.button>}</AnimatePresence>
       </div>
 
@@ -249,7 +249,7 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
         <div className="buttons">
           {state.prompt.cancel && <button className="btn big" onClick={() => send({ t: 'cancel' })}>{label(state.prompt.cancel)}</button>}
           {state.prompt.ok && <button className="btn primary big" onClick={() => send({ t: 'ok' })}>{label(state.prompt.ok)}</button>}
-          {!state.prompt.ok && !state.prompt.cancel && <span className="waiting">{conn === 'open' ? `Aguardando ${opp.name}…` : 'Reconectando…'}</span>}
+          {!state.prompt.ok && !state.prompt.cancel && <span className="waiting">{conn === 'open' ? t('Aguardando {0}…', opp.name) : t('Reconectando…')}</span>}
         </div>
       </footer>
 
@@ -276,19 +276,19 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
               <CardFace c={cardsById.get(hover)!} size="lg" />
               {cardsById.get(hover)!.text && <p className="rules">{cardsById.get(hover)!.text}</p>}
             </>
-          ) : <p className="fine">Passe o mouse sobre uma carta para ver os detalhes. Arraste da mão para o seu campo para jogar.</p>}
+          ) : <p className="fine">{t('Passe o mouse sobre uma carta para ver os detalhes. Arraste da mão para o seu campo para jogar.')}</p>}
         </aside>
       )}
       <StackSpot top={top} Face={CardFace} onOpen={() => setStackOpen(true)} />
-      <AnimatePresence>{toast && <motionChip.div key={toast} className="toast" role="status" initial={{ opacity: 0, y: 12, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, x: '-50%' }}>{pt(toast)}</motionChip.div>}</AnimatePresence>
-      {inspect && <Inspect c={cardsById.get(inspect.id) ?? inspect} onClose={() => setInspect(null)} action={(cardsById.get(inspect.id) ?? inspect).selectable ? { label: me.hand.some((h) => h.id === inspect.id) ? 'Jogar' : 'Selecionar', run: () => act(inspect) } : undefined} />}
+      <AnimatePresence>{toast && <motionChip.div key={toast} className="toast" role="status" initial={{ opacity: 0, y: 12, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, x: '-50%' }}>{t(pt(toast))}</motionChip.div>}</AnimatePresence>
+      {inspect && <Inspect c={cardsById.get(inspect.id) ?? inspect} onClose={() => setInspect(null)} action={(cardsById.get(inspect.id) ?? inspect).selectable ? { label: me.hand.some((h) => h.id === inspect.id) ? t('Jogar') : t('Selecionar'), run: () => act(inspect) } : undefined} />}
       {stackOpen && (
         <div className="sheet-wrap" onClick={() => setStackOpen(false)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <h2 className="ask">Pilha (topo primeiro)</h2>
-            {state.stack.length === 0 && <p className="fine">Vazia.</p>}
+            <h2 className="ask">{t('Pilha (topo primeiro)')}</h2>
+            {state.stack.length === 0 && <p className="fine">{t('Vazia.')}</p>}
             <ol className="stack-list">{state.stack.map((s) => <li key={s.id}>{s.source && <CardFace c={s.source} size="sm" />}<span>{s.text}</span></li>)}</ol>
-            <button className="btn big" onClick={() => setStackOpen(false)}>Fechar</button>
+            <button className="btn big" onClick={() => setStackOpen(false)}>{t('Fechar')}</button>
           </div>
         </div>
       )}
@@ -296,19 +296,19 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
       {menu && (
         <div className="sheet-wrap" onClick={() => setMenu(false)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <h2 className="ask">Sala {session.code}</h2>
-            <button className="btn big" onClick={() => { send({ t: 'concede' }); setMenu(false); }}>Desistir da partida</button>
-            <button className="btn big" onClick={onLeave}>Sair para o início</button>
-            <button className="btn ghost" onClick={() => setMenu(false)}>Voltar ao jogo</button>
+            <h2 className="ask">{t('Sala {0}', session.code)}</h2>
+            <button className="btn big" onClick={() => { send({ t: 'concede' }); setMenu(false); }}>{t('Desistir da partida')}</button>
+            <button className="btn big" onClick={onLeave}>{t('Sair para o início')}</button>
+            <button className="btn ghost" onClick={() => setMenu(false)}>{t('Voltar ao jogo')}</button>
           </div>
         </div>
       )}
       {state.gameOver && (
         <div className="sheet-wrap">
           <div className="sheet over">
-            <h2>{state.winner === me.name ? 'Vitória!' : state.winner ? `${state.winner} venceu` : 'Fim de jogo'}</h2>
-            <button className="btn primary big" onClick={onRematch}>{session.mode === 'ai' ? 'Revanche' : 'Nova sala com link'}</button>
-            <button className="btn big" onClick={onLeave}>Voltar ao início</button>
+            <h2>{state.winner === me.name ? t('Vitória!') : state.winner ? t('{0} venceu', state.winner) : t('Fim de jogo')}</h2>
+            <button className="btn primary big" onClick={onRematch}>{session.mode === 'ai' ? t('Revanche') : t('Nova sala com link')}</button>
+            <button className="btn big" onClick={onLeave}>{t('Voltar ao início')}</button>
           </div>
         </div>
       )}
@@ -318,10 +318,10 @@ export function Game({ session, onLeave, onRematch }: { session: Session; onLeav
 
 function label(s: string) {
   const m: Record<string, string> = { OK: 'OK', Cancel: 'Cancelar', 'End Turn': 'Passar turno', Keep: 'Manter mão', Mulligan: 'Mulligan', Play: 'Jogar primeiro', Draw: 'Comprar primeiro', Auto: 'Pagar auto', Undo: 'Desfazer', Yes: 'Sim', No: 'Não', 'Pass Priority': 'Passar' };
-  return m[s] ?? s;
+  return t(m[s] ?? s);
 }
 
 function cleanPrompt(text: string, phase: string | null) {
-  if (text.startsWith('Priority:')) return phase ? `${PHASES[phase] ?? phase}: jogue algo ou passe` : 'Sua vez de agir';
+  if (text.startsWith('Priority:')) return phase ? t('{0}: jogue algo ou passe', t(PHASES[phase] ?? phase)) : t('Sua vez de agir');
   return pt(text).replace(/\n+/g, ' ');
 }
