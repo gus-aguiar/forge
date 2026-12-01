@@ -149,7 +149,7 @@ public final class WebServer {
 
         HttpServer http = HttpServer.create(new InetSocketAddress(port), 64);
         http.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(8));
-        http.createContext("/api/health", ex -> json(ex, 200, Map.of("ok", true, "rooms", ROOMS.size())));
+        http.createContext("/api/health", ex -> { ex.getResponseHeaders().set("Access-Control-Allow-Origin", "*"); json(ex, 200, Map.of("ok", true, "rooms", ROOMS.size())); });
         http.createContext("/api/rooms", ex -> {
             try {
                 if (!"POST".equals(ex.getRequestMethod())) { json(ex, 405, Map.of("error", "POST only")); return; }
