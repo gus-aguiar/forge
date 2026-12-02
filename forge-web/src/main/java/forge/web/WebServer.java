@@ -43,6 +43,8 @@ public final class WebServer {
     static final class Seat {
         final String name, token;
         String deck = "red";
+        /** Imported deck, validated server-side for the room's format; replaces the starter/random deck. */
+        forge.deck.Deck custom;
         final WebGuiGame gui;
         volatile WebSocket ws;
         Seat(String name) {
@@ -83,7 +85,7 @@ public final class WebServer {
             Map<RegisteredPlayer, IGuiGame> guis = new HashMap<>();
             for (int i = 0; i < seats.size(); i++) {
                 Seat s = seats.get(i);
-                RegisteredPlayer rp = new RegisteredPlayer(Decks.byId(s.deck));
+                RegisteredPlayer rp = new RegisteredPlayer(s.custom != null ? s.custom : Decks.byId(s.deck));
                 rp.setPlayer(new LobbyPlayerHuman(s.name));
                 players.add(rp);
                 guis.put(rp, s.gui);
@@ -107,7 +109,7 @@ public final class WebServer {
             List<RegisteredPlayer> players = new ArrayList<>();
             Map<RegisteredPlayer, IGuiGame> guis = new HashMap<>();
             for (Seat s : seats) {
-                RegisteredPlayer rp = RegisteredPlayer.forCommander(Decks.commander());
+                RegisteredPlayer rp = RegisteredPlayer.forCommander(s.custom != null ? s.custom : Decks.commander());
                 rp.setPlayer(new LobbyPlayerHuman(s.name));
                 players.add(rp);
                 guis.put(rp, s.gui);
@@ -156,7 +158,7 @@ public final class WebServer {
     }
     @SuppressWarnings("unchecked")
     private static Map<String, Object> body(HttpExchange ex) throws IOException {
-        byte[] b = ex.getRequestBody().readNBytes(4096);
+        byte[] b = ex.getRequestBody().readNBytes(32_768);
         return b.length == 0 ? new HashMap<>() : JSON.readValue(b, Map.class);
     }
     private static Map<String, String> query(String q) {
@@ -165,6 +167,16 @@ public final class WebServer {
         for (String kv : q.split("&")) { int i = kv.indexOf('='); if (i > 0) m.put(kv.substring(0, i), java.net.URLDecoder.decode(kv.substring(i + 1), StandardCharsets.UTF_8)); }
         return m;
     }
+    /** A seat may bring its own deck text; it is re-validated here for the room's format. Replies 422 with the problems if invalid. */
+    private static boolean attachCustom(HttpExchange ex, Seat s, Map<String, Object> b, Room r) throws IOException {
+        Object text = b.get("deckText");
+        if (!(text instanceof String t) || t.isBlank()) return true;
+        DeckImport.Result res = DeckImport.build(t, r.commander() ? DeckImport.Format.COMMANDER : DeckImport.Format.CONSTRUCTED, (String) b.get("deckName"));
+        if (!res.ok()) { Map<String, Object> m = new LinkedHashMap<>(res.json()); m.put("error", "invalid_deck"); json(ex, 422, m); return false; }
+        s.custom = res.deck();
+        return true;
+    }
+
     private static final Map<String, String> MIME = Map.of("html", "text/html; charset=utf-8", "js", "text/javascript", "css", "text/css",
             "svg", "image/svg+xml", "png", "image/png", "json", "application/json", "webmanifest", "application/manifest+json", "ico", "image/x-icon", "woff2", "font/woff2");
 
@@ -190,6 +202,20 @@ public final class WebServer {
             Decks.INFO.forEach((id, v) -> out.add(Map.of("id", id, "name", v[0], "color", v[1], "pitch", v[2])));
             json(ex, 200, out);
         });
+        http.createContext("/api/decks/validate", ex -> {
+            try {
+                if (!"POST".equals(ex.getRequestMethod())) { json(ex, 405, Map.of("error", "POST only")); return; }
+                Map<String, Object> b = body(ex);
+                json(ex, 200, DeckImport.build(String.valueOf(b.getOrDefault("text", "")), DeckImport.Format.of(b.get("format")), (String) b.get("name")).json());
+            } catch (Exception e) { e.printStackTrace(); json(ex, 400, Map.of("error", "bad request")); }
+        });
+        http.createContext("/api/decks/moxfield", ex -> {
+            try {
+                if (!"POST".equals(ex.getRequestMethod())) { json(ex, 405, Map.of("error", "POST only")); return; }
+                Map<String, Object> r = DeckImport.fromMoxfield(String.valueOf(body(ex).get("url")));
+                json(ex, r.containsKey("error") ? 502 : 200, r);
+            } catch (Exception e) { e.printStackTrace(); json(ex, 400, Map.of("error", "bad request")); }
+        });
         http.createContext("/api/rooms", ex -> {
             try {
                 if (!"POST".equals(ex.getRequestMethod())) { json(ex, 405, Map.of("error", "POST only")); return; }
@@ -202,6 +228,7 @@ public final class WebServer {
                     Room r = new Room(newCode(), mode, cap);
                     Seat s = new Seat(cleanName(b.get("name")));
                     s.deck = Decks.validId(b.get("deck"));
+                    if (!attachCustom(ex, s, b, r)) return;
                     r.seats.add(s);
                     ROOMS.put(r.code, r);
                     json(ex, 200, Map.of("code", r.code, "seat", 0, "token", s.token, "mode", mode, "capacity", r.capacity));
@@ -212,6 +239,7 @@ public final class WebServer {
                         if (!r.joinable()) { json(ex, 409, Map.of("error", "Sala cheia")); return; }
                         Seat s = new Seat(cleanName(b.get("name")));
                         s.deck = Decks.validId(b.get("deck"));
+                        if (!attachCustom(ex, s, b, r)) return;
                         r.seats.add(s);
                         json(ex, 200, Map.of("code", r.code, "seat", r.seats.size() - 1, "token", s.token, "mode", r.mode, "capacity", r.capacity));
                         r.broadcastLobby();

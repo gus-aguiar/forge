@@ -38,6 +38,8 @@ jobs:
           cd forge-web-client && npx playwright install --with-deps chromium > /dev/null
           ok=0; for t in 1 2 3; do node smoke.mjs http://localhost:4173 --throttle 1 | tee /tmp/smoke.log; grep -q "\[smoke\] OK" /tmp/smoke.log && { ok=1; break; }; done
           [ $ok = 1 ] || { tail -60 /tmp/forge-web.log; exit 1; }
+          ok=0; for t in 1 2; do node smoke-import.mjs http://localhost:4173 | tee /tmp/smoke-import.log; grep -q "\[smoke-import\] OK" /tmp/smoke-import.log && { ok=1; break; }; done
+          [ $ok = 1 ] || { tail -60 /tmp/forge-web.log; exit 1; }
       - name: Deploy
         if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
         env: { SSH_KEY: "${{ secrets.VPS_SSH_KEY }}", VPS_HOST: "${{ secrets.VPS_HOST }}", VPS_KNOWN_HOSTS: "${{ secrets.VPS_KNOWN_HOSTS }}" }
